@@ -21,7 +21,7 @@ start "Nemotron local" /b "%ROOT%runtime\windows-x64\llama-server.exe" -m "%MODE
 for /L %%I in (1,1,60) do (
   curl.exe --silent --output NUL --max-time 1 http://127.0.0.1:8080/ >NUL 2>&1
   if not errorlevel 1 goto :open_browser
-  timeout /t 1 /nobreak >NUL
+  ping 127.0.0.1 -n 2 >NUL
 )
 
 echo El servidor no respondio en 60 segundos. Revisa la ventana "Nemotron local".
@@ -29,5 +29,9 @@ pause
 exit /b 1
 
 :open_browser
+if "%NEMOTRON_NO_BROWSER%"=="1" (
+  echo Servidor local disponible en http://127.0.0.1:8080
+  exit /b 0
+)
 start "" "http://127.0.0.1:8080"
 echo Interfaz abierta en el navegador predeterminado.

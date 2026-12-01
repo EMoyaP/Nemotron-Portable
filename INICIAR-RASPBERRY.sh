@@ -35,6 +35,10 @@ SERVER_PID=$!
 
 for _ in $(seq 1 60); do
   if curl --silent --output /dev/null --max-time 1 http://127.0.0.1:8080/; then
+    if [[ "${NEMOTRON_NO_BROWSER:-}" == "1" ]]; then
+      echo "Servidor local disponible en http://127.0.0.1:8080"
+      exit 0
+    fi
     if command -v xdg-open >/dev/null 2>&1; then
       xdg-open http://127.0.0.1:8080/ >/dev/null 2>&1 || true
     fi

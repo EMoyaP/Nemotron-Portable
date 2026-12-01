@@ -22,6 +22,17 @@ El servidor queda limitado a `http://127.0.0.1:8080`; la API compatible con Open
 
 El modelo se lee desde el USB, pero la inferencia utiliza la CPU, RAM y —si se instala un runtime compatible adicional— GPU del equipo anfitrión. La variante incluida para Windows es CPU universal. Raspberry Pi 5 requiere Linux ARM64 de 64 bits, 16 GB de RAM recomendados y refrigeración activa.
 
+## Agente local con confirmación
+
+Además del chat normal, el paquete incorpora un agente local controlado:
+
+- Windows: doble clic en `INICIAR-AGENTE-WINDOWS.cmd`.
+- Raspberry Pi/Linux ARM64: `bash INICIAR-AGENTE-RASPBERRY.sh`.
+
+Se abrirá `http://127.0.0.1:8090`. El agente usa Nemotron mediante la API local, pero está aislado en la carpeta `workspace/` de la unidad USB. Solo puede listar o leer archivos, crear o editar archivos de texto y lanzar una lista reducida de herramientas de desarrollo dentro de esa carpeta. **Cada acción se muestra en el navegador y no se ejecuta hasta que la confirmes.** No obtiene acceso a otras carpetas del ordenador, red, instalación de software ni privilegios administrativos.
+
+El agente requiere Python 3, que viene instalado normalmente en Raspberry Pi OS y se comprueba de forma explícita en Windows. El modelo incluido funciona como agente básico; para tareas complejas de programación y razonamiento se puede sustituir por un modelo compatible más potente, siempre que haya RAM y espacio suficientes.
+
 ## Seguridad y licencias
 
 No se envían prompts a Internet durante la inferencia. Mantén el servidor en localhost salvo que añadas autenticación y controles de herramientas.

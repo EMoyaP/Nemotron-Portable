@@ -4,6 +4,9 @@ runtime/
 docs/
 _downloads/
 _update-*/
+workspace/
+.codex-attachments/
+__pycache__/
 *.gguf
 *.download
 *.previous

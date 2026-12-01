@@ -29,5 +29,22 @@ done
 
 export LD_LIBRARY_PATH="$RUNTIME_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 echo "Iniciando Nemotron en http://127.0.0.1:8080"
-echo "Contexto: $CONTEXT_SIZE tokens. Para detenerlo, pulsa Ctrl+C."
-exec "$RUNTIME_DIR/llama-server" -m "$MODEL" --host 127.0.0.1 --port 8080 -c "$CONTEXT_SIZE" --jinja
+echo "Contexto: $CONTEXT_SIZE tokens."
+"$RUNTIME_DIR/llama-server" -m "$MODEL" --host 127.0.0.1 --port 8080 -c "$CONTEXT_SIZE" --jinja &
+SERVER_PID=$!
+
+for _ in $(seq 1 60); do
+  if curl --silent --output /dev/null --max-time 1 http://127.0.0.1:8080/; then
+    if command -v xdg-open >/dev/null 2>&1; then
+      xdg-open http://127.0.0.1:8080/ >/dev/null 2>&1 || true
+    fi
+    echo "Interfaz abierta en http://127.0.0.1:8080"
+    wait "$SERVER_PID"
+    exit $?
+  fi
+  sleep 1
+done
+
+echo "El servidor no respondio en 60 segundos." >&2
+kill "$SERVER_PID" 2>/dev/null || true
+exit 1

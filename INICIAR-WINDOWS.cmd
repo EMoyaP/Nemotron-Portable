@@ -11,6 +11,23 @@ if not exist "%MODEL%" (
   exit /b 1
 )
 
+curl.exe --silent --output NUL --max-time 1 http://127.0.0.1:8080/ >NUL 2>&1
+if not errorlevel 1 goto :open_browser
+
 echo Iniciando Nemotron en http://127.0.0.1:8080
-echo Contexto: %NEMOTRON_CONTEXT% tokens. Para detenerlo, pulsa Ctrl+C.
-"%ROOT%runtime\windows-x64\llama-server.exe" -m "%MODEL%" --host 127.0.0.1 --port 8080 -c %NEMOTRON_CONTEXT% --jinja
+echo Contexto: %NEMOTRON_CONTEXT% tokens.
+start "Nemotron local" /b "%ROOT%runtime\windows-x64\llama-server.exe" -m "%MODEL%" --host 127.0.0.1 --port 8080 -c %NEMOTRON_CONTEXT% --jinja
+
+for /L %%I in (1,1,60) do (
+  curl.exe --silent --output NUL --max-time 1 http://127.0.0.1:8080/ >NUL 2>&1
+  if not errorlevel 1 goto :open_browser
+  timeout /t 1 /nobreak >NUL
+)
+
+echo El servidor no respondio en 60 segundos. Revisa la ventana "Nemotron local".
+pause
+exit /b 1
+
+:open_browser
+start "" "http://127.0.0.1:8080"
+echo Interfaz abierta en el navegador predeterminado.

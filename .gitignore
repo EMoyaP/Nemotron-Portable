@@ -1,0 +1,9 @@
+# Model weights and downloaded runtimes are installed on the USB, never committed.
+model/
+runtime/
+docs/
+_downloads/
+_update-*/
+*.gguf
+*.download
+*.previous

@@ -1,0 +1,29 @@
+# Nemotron Portable
+
+Paquete portable para ejecutar **NVIDIA Nemotron 3.5 Bolt E4B Q4_K_M** desde una unidad USB en Windows x64 o Raspberry Pi/Linux ARM64.
+
+El repositorio no incluye el modelo GGUF ni binarios descargados. Los actualizadores de la raíz los obtienen desde NVIDIA/Hugging Face y `llama.cpp`, verifican el SHA-256 del modelo y dejan el paquete ejecutable en la misma unidad.
+
+## Preparación
+
+Formatea la unidad USB como exFAT, copia estos archivos a su raíz y ejecuta el actualizador correspondiente con Internet disponible:
+
+- Windows: `ACTUALIZAR-WINDOWS.cmd`
+- Raspberry Pi/Linux ARM64: `bash ACTUALIZAR-RASPBERRY.sh`
+
+Los actualizadores descargan el GGUF oficial, el runtime de su plataforma y la documentación de licencia del modelo.
+
+## Inicio
+
+- Windows: doble clic en `INICIAR-WINDOWS.cmd`.
+- Raspberry Pi/Linux ARM64: `bash INICIAR-RASPBERRY.sh`.
+
+El servidor queda limitado a `http://127.0.0.1:8080`; la API compatible con OpenAI se ofrece en `/v1/chat/completions`.
+
+El modelo se lee desde el USB, pero la inferencia utiliza la CPU, RAM y —si se instala un runtime compatible adicional— GPU del equipo anfitrión. La variante incluida para Windows es CPU universal. Raspberry Pi 5 requiere Linux ARM64 de 64 bits, 16 GB de RAM recomendados y refrigeración activa.
+
+## Seguridad y licencias
+
+No se envían prompts a Internet durante la inferencia. Mantén el servidor en localhost salvo que añadas autenticación y controles de herramientas.
+
+Los pesos del modelo se rigen por OpenMDW-1.1 y la base Gemma 4 por Apache-2.0. El actualizador descarga el modelo directamente de NVIDIA y conserva la documentación de licencia en `docs/`.

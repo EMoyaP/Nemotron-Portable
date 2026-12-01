@@ -40,10 +40,11 @@ def as_json_response(handler: BaseHTTPRequestHandler, status: int, data: Any) ->
 
 
 class LocalAgent:
-    def __init__(self, workspace: Path, model_url: str) -> None:
+    def __init__(self, workspace: Path, model_url: str, agent_name: str) -> None:
         self.workspace = workspace.resolve()
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.model_url = model_url.rstrip("/")
+        self.agent_name = agent_name
 
     def resolve_workspace_path(self, relative_path: str) -> Path:
         if not isinstance(relative_path, str) or not relative_path.strip():
@@ -153,8 +154,7 @@ class LocalAgent:
             return {"ok": False, "tool": tool, "command": command, "exit_code": None, "output": output, "error": "El comando superó el límite de tiempo."}
 
     def model_reply(self, history: list[dict[str, str]]) -> dict[str, Any]:
-        system = """Eres Nemotron Agente Local. Ayudas a trabajar SOLO dentro de workspace/.
-Nunca afirmes haber ejecutado una acción: únicamente puedes proponerla. Las acciones se
+        system = f"Eres {self.agent_name}. Ayudas a trabajar SOLO dentro de workspace/.\n" + """Nunca afirmes haber ejecutado una acción: únicamente puedes proponerla. Las acciones se
 mostrarán al usuario y requerirán confirmación explícita. No solicites ni incluyas rutas
 fuera de workspace/ y no uses shell, red, instalaciones, privilegios, ni comandos destructivos.
 Herramientas posibles: list_files {path}, read_file {path}, write_file {path,content},
@@ -243,7 +243,7 @@ def make_handler(agent: LocalAgent, html_path: Path):
                 self.wfile.write(content)
                 return
             if self.path == "/api/status":
-                as_json_response(self, HTTPStatus.OK, {"ok": True, "workspace": str(agent.workspace), "model_url": agent.model_url})
+                as_json_response(self, HTTPStatus.OK, {"ok": True, "workspace": str(agent.workspace), "model_url": agent.model_url, "agent_name": agent.agent_name})
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -282,12 +282,13 @@ def main() -> int:
     parser.add_argument("--workspace", required=True, help="Carpeta aislada que el agente puede gestionar")
     parser.add_argument("--model-url", default="http://127.0.0.1:8080")
     parser.add_argument("--port", type=int, default=8090)
+    parser.add_argument("--agent-name", default="Nemotron Agente Local")
     args = parser.parse_args()
     workspace = Path(args.workspace)
     html_path = Path(__file__).with_name("index.html")
-    agent = LocalAgent(workspace, args.model_url)
+    agent = LocalAgent(workspace, args.model_url, args.agent_name)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(agent, html_path))
-    print(f"Agente local: http://127.0.0.1:{args.port}")
+    print(f"{agent.agent_name}: http://127.0.0.1:{args.port}")
     print(f"Espacio de trabajo aislado: {agent.workspace}")
     try:
         server.serve_forever()

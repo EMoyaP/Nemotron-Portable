@@ -5,8 +5,11 @@ docs/
 _downloads/
 _update-*/
 workspace/
+workspace-bonsai/
 .codex-attachments/
 __pycache__/
+bonsai/model/
+bonsai/runtime/
 *.gguf
 *.download
 *.previous

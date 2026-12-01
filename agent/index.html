@@ -22,7 +22,7 @@
 </head>
 <body>
   <header>
-    <h1>Nemotron · Agente local</h1>
+    <h1 id="agent-title">Agente local</h1>
     <p class="hint">El agente solo puede trabajar en <strong id="workspace">workspace/</strong>. Toda acción, incluso las lecturas, requiere tu confirmación.</p>
   </header>
   <main id="chat" aria-live="polite"></main>
@@ -92,7 +92,11 @@
       } catch (error) { addMessage('assistant', `Error: ${error.message}`); }
       finally { sendButton.disabled=false; promptBox.focus(); }
     };
-    fetch('/api/status').then(r=>r.json()).then(s=>document.querySelector('#workspace').textContent=s.workspace).catch(()=>{});
+    fetch('/api/status').then(r=>r.json()).then(s=>{
+      document.querySelector('#workspace').textContent=s.workspace;
+      document.querySelector('#agent-title').textContent=`${s.agent_name} · Agente local`;
+      document.title=`${s.agent_name} · Agente local`;
+    }).catch(()=>{});
   </script>
 </body>
 </html>

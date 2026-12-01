@@ -55,6 +55,9 @@ try {
     } else {
         Write-Host 'El runtime Windows ya esta actualizado.'
     }
+
+    Write-Host 'Actualizando Bonsai 2.5 27B y su runtime oficial...'
+    & (Join-Path $PSScriptRoot 'actualizar-bonsai-windows.ps1') -Root $root
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath "$modelPath.download" -Force -ErrorAction SilentlyContinue

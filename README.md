@@ -33,6 +33,12 @@ Se abrirá `http://127.0.0.1:8090`. El agente usa Nemotron mediante la API local
 
 El agente requiere Python 3, que viene instalado normalmente en Raspberry Pi OS y se comprueba de forma explícita en Windows. El modelo incluido funciona como agente básico; para tareas complejas de programación y razonamiento se puede sustituir por un modelo compatible más potente, siempre que haya RAM y espacio suficientes.
 
+## Agente avanzado Bonsai 2.5 27B (Windows)
+
+Nemotron sigue siendo el modelo portátil de las dos plataformas. En Windows hay un segundo lanzador, `INICIAR-AGENTE-BONSAI-WINDOWS.cmd`, que usa Bonsai 2.5 27B con el runtime oficial PrismML y abre su agente en `http://127.0.0.1:8091`. Es completamente local tras la descarga inicial y guarda su trabajo aislado en `workspace-bonsai/`.
+
+Ejecuta `ACTUALIZAR-WINDOWS.cmd` una vez con Internet para descargar o actualizar Nemotron, Bonsai y ambos runtimes. `ACTUALIZAR-RASPBERRY.sh` actualiza el conjunto compatible de Nemotron y su runtime ARM64; Bonsai se mantiene como opción de Windows hasta disponer de una validación real en Raspberry Pi 5.
+
 ## Seguridad y licencias
 
 No se envían prompts a Internet durante la inferencia. Mantén el servidor en localhost salvo que añadas autenticación y controles de herramientas.

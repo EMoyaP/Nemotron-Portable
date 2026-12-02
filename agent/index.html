@@ -14,6 +14,9 @@
     .label { font-size:.75rem; color:#94a9c5; display:block; margin-bottom:6px; text-transform:uppercase; letter-spacing:.06em; }
     .action { background:#302617; border:1px solid #785d22; border-radius:10px; padding:12px; margin-top:8px; }
     code, pre { background:#0b1017; border-radius:6px; padding:8px; display:block; overflow:auto; white-space:pre-wrap; }
+    .workspace-control, .attachment-control { border:1px solid #2e3b4e; border-radius:10px; padding:12px; margin:12px 0; background:#131d29; }
+    .workspace-row, .attachment-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } input[type=text] { flex:1; min-width:250px; border-radius:8px; padding:10px; background:#0b1017; color:inherit; border:1px solid #3c4c62; }
+    .small { font-size:.86rem; margin:8px 0 0; color:#aebed2; } .attachments { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; } .chip { background:#233a58; border-radius:999px; padding:4px 9px; font-size:.82rem; }
     form { display:flex; gap:8px; margin-top:16px; } textarea { flex:1; min-height:68px; resize:vertical; border-radius:9px; padding:10px; background:#0b1017; color:inherit; border:1px solid #3c4c62; }
     button { border:0; border-radius:8px; background:#4d8fe2; color:#fff; font-weight:650; padding:10px 14px; cursor:pointer; } button:hover { background:#65a3ed; } button:disabled { opacity:.55; cursor:wait; }
     .danger { background:#b46a24; } .result { border-left:3px solid #5ba974; padding:8px 10px; margin-top:8px; background:#15251c; }
@@ -23,20 +26,39 @@
 <body>
   <header>
     <h1 id="agent-title">Agente local</h1>
-    <p class="hint">El agente solo puede trabajar en <strong id="workspace">workspace/</strong>. Toda acción, incluso las lecturas, requiere tu confirmación.</p>
+    <p class="hint">Puede inspeccionar el equipo en solo lectura tras tu confirmación. Solo puede crear o editar archivos dentro de <strong id="workspace">workspace/</strong>.</p>
   </header>
+  <section class="workspace-control" aria-label="Carpeta de trabajo">
+    <span class="label">Carpeta con permiso de escritura</span>
+    <div class="workspace-row">
+      <input id="workspace-path" type="text" spellcheck="false" placeholder="Ejemplo: E:\\workspace-bonsai">
+      <button id="select-workspace" type="button">Usar carpeta</button>
+    </div>
+    <p class="small">Debe existir. Fuera de esta carpeta el agente solo puede listar, leer texto y consultar unidades.</p>
+  </section>
   <main id="chat" aria-live="polite"></main>
+  <section class="attachment-control" aria-label="Archivos adjuntos">
+    <span class="label">Archivos e imágenes</span>
+    <div class="attachment-row"><input id="attachments" type="file" multiple><span class="small">También puedes pegar una captura desde el portapapeles en el cuadro de mensaje.</span></div>
+    <div id="attachment-list" class="attachments"></div>
+  </section>
   <form id="prompt-form">
-    <textarea id="prompt" placeholder="Ejemplo: crea una página HTML sencilla que describa este proyecto" required></textarea>
+    <textarea id="prompt" placeholder="Ejemplo: consulta la capacidad de C: o analiza la imagen adjunta"></textarea>
     <button id="send" type="submit">Enviar</button>
   </form>
-  <footer>Servidor y agente vinculados a localhost. No hay acceso de red desde las herramientas del agente.</footer>
+  <footer>Servidor y agente vinculados a localhost. Los adjuntos permanecen en la carpeta de trabajo y no se envían a Internet.</footer>
   <script>
     const chat = document.querySelector('#chat');
     const form = document.querySelector('#prompt-form');
     const promptBox = document.querySelector('#prompt');
     const sendButton = document.querySelector('#send');
+    const workspacePath = document.querySelector('#workspace-path');
+    const workspaceButton = document.querySelector('#select-workspace');
+    const attachmentInput = document.querySelector('#attachments');
+    const attachmentList = document.querySelector('#attachment-list');
     const history = [];
+    let pendingAttachments = [];
+    const maxUploadBytes = 8 * 1024 * 1024;
 
     function addMessage(role, text) {
       const box = document.createElement('section');
@@ -55,6 +77,33 @@
       const value = await response.json();
       if (!response.ok) throw new Error(value.error || 'Solicitud fallida');
       return value;
+    }
+    function renderAttachments() {
+      attachmentList.replaceChildren();
+      for (const attachment of pendingAttachments) {
+        const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = attachment.name || attachment.path; attachmentList.append(chip);
+      }
+    }
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo adjunto.'));
+        reader.onload = () => resolve(String(reader.result).split(',', 2)[1]);
+        reader.readAsDataURL(file);
+      });
+    }
+    async function attachFiles(files) {
+      const selected = Array.from(files || []).filter(Boolean);
+      if (!selected.length) return;
+      attachmentInput.disabled = true;
+      try {
+        for (const file of selected) {
+          if (file.size < 1 || file.size > maxUploadBytes) throw new Error(`"${file.name}" debe ocupar entre 1 byte y 8 MB.`);
+          const uploaded = await request('/api/upload', {filename:file.name || 'captura.png', mime_type:file.type || 'application/octet-stream', data_base64:await fileToBase64(file)});
+          pendingAttachments.push({...uploaded, name:file.name || uploaded.path});
+        }
+        renderAttachments();
+      } finally { attachmentInput.disabled = false; attachmentInput.value = ''; }
     }
     function addActions(parent, actions) {
       for (const action of actions) {
@@ -84,16 +133,38 @@
       }
     }
     form.onsubmit = async (event) => {
-      event.preventDefault(); const text = promptBox.value.trim(); if (!text) return;
-      addMessage('user', text); history.push({role:'user', content:text}); promptBox.value=''; sendButton.disabled=true;
+      event.preventDefault(); const text = promptBox.value.trim(); if (!text && !pendingAttachments.length) return;
+      const message = text || 'Analiza los archivos adjuntos.';
+      const names = pendingAttachments.map(item => item.name || item.path).join(', ');
+      addMessage('user', names ? `${message}\n\nAdjuntos: ${names}` : message);
+      history.push({role:'user', content:message, attachments:pendingAttachments}); pendingAttachments=[]; renderAttachments(); promptBox.value=''; sendButton.disabled=true;
       try {
         const answer = await request('/api/chat', {history});
         const box = addMessage('assistant', answer.reply); history.push({role:'assistant', content:answer.reply}); addActions(box, answer.actions || []);
       } catch (error) { addMessage('assistant', `Error: ${error.message}`); }
       finally { sendButton.disabled=false; promptBox.focus(); }
     };
+    attachmentInput.onchange = async () => { try { await attachFiles(attachmentInput.files); } catch (error) { alert(error.message); } };
+    promptBox.addEventListener('paste', async (event) => {
+      const files = Array.from(event.clipboardData?.items || []).filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
+      if (!files.length) return;
+      event.preventDefault();
+      try { await attachFiles(files); } catch (error) { alert(error.message); }
+    });
+    workspaceButton.onclick = async () => {
+      const path = workspacePath.value.trim(); if (!path) return;
+      workspaceButton.disabled = true;
+      try {
+        const result = await request('/api/workspace', {path});
+        document.querySelector('#workspace').textContent=result.workspace;
+        workspacePath.value=result.workspace;
+        addMessage('assistant', `Carpeta de trabajo cambiada a: ${result.workspace}`);
+      } catch (error) { alert(error.message); }
+      finally { workspaceButton.disabled = false; }
+    };
     fetch('/api/status').then(r=>r.json()).then(s=>{
       document.querySelector('#workspace').textContent=s.workspace;
+      workspacePath.value=s.workspace;
       document.querySelector('#agent-title').textContent=`${s.agent_name} · Agente local`;
       document.title=`${s.agent_name} · Agente local`;
     }).catch(()=>{});

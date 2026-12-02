@@ -29,13 +29,15 @@ Además del chat normal, el paquete incorpora un agente local controlado:
 - Windows: doble clic en `INICIAR-AGENTE-WINDOWS.cmd`.
 - Raspberry Pi/Linux ARM64: `bash INICIAR-AGENTE-RASPBERRY.sh`.
 
-Se abrirá `http://127.0.0.1:8090`. El agente usa Nemotron mediante la API local, pero está aislado en la carpeta `workspace/` de la unidad USB. Solo puede listar o leer archivos, crear o editar archivos de texto y lanzar una lista reducida de herramientas de desarrollo dentro de esa carpeta. **Cada acción se muestra en el navegador y no se ejecuta hasta que la confirmes.** No obtiene acceso a otras carpetas del ordenador, red, instalación de software ni privilegios administrativos.
+Se abrirá `http://127.0.0.1:8090`. El agente usa Nemotron mediante la API local. Puede inspeccionar carpetas y archivos de texto de cualquier unidad y consultar el espacio de los discos, siempre en modo de solo lectura y solo tras tu confirmación. Desde la interfaz puedes seleccionar una carpeta existente como `workspace/`: **esa es la única ubicación en la que puede crear o editar archivos**, siempre con confirmación individual. No ejecuta comandos, no requiere servicios cloud ni APIs externas, y no instala software ni eleva privilegios.
+
+La interfaz permite adjuntar archivos, imágenes o capturas pegadas desde el portapapeles. Los conserva dentro de `.uploads/` en la carpeta de trabajo; el agente puede leer los textos. El análisis visual se activa en el agente Bonsai de Windows, que instala el proyector visual oficial junto al modelo.
 
 El agente requiere Python 3, que viene instalado normalmente en Raspberry Pi OS y se comprueba de forma explícita en Windows. El modelo incluido funciona como agente básico; para tareas complejas de programación y razonamiento se puede sustituir por un modelo compatible más potente, siempre que haya RAM y espacio suficientes.
 
 ## Agente avanzado Bonsai 2.5 27B (Windows)
 
-Nemotron sigue siendo el modelo portátil de las dos plataformas. En Windows hay un segundo lanzador, `INICIAR-AGENTE-BONSAI-WINDOWS.cmd`, que usa Bonsai 2.5 27B con el runtime oficial PrismML y abre su agente en `http://127.0.0.1:8091`. Es completamente local tras la descarga inicial y guarda su trabajo aislado en `workspace-bonsai/`.
+Nemotron sigue siendo el modelo portátil de las dos plataformas. En Windows hay un segundo lanzador, `INICIAR-AGENTE-BONSAI-WINDOWS.cmd`, que usa Bonsai 2.5 27B, su proyector visual oficial Q8 y el runtime oficial PrismML; abre su agente en `http://127.0.0.1:8091`. Es completamente local tras la descarga inicial y usa `workspace-bonsai/` como carpeta de trabajo inicial, que se puede cambiar desde la interfaz.
 
 Ejecuta `ACTUALIZAR-WINDOWS.cmd` una vez con Internet para descargar o actualizar Nemotron, Bonsai y ambos runtimes. `ACTUALIZAR-RASPBERRY.sh` actualiza el conjunto compatible de Nemotron y su runtime ARM64; Bonsai se mantiene como opción de Windows hasta disponer de una validación real en Raspberry Pi 5.
 

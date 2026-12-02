@@ -39,6 +39,7 @@ try {
     New-Item -ItemType Directory -Force -Path $stage, $modelRoot | Out-Null
     $repo = 'prism-ml/Ternary-Bonsai-2.5-27B-GGUF'
     Update-HuggingFaceFile $repo 'Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf' (Join-Path $modelRoot 'Ternary-Bonsai-2.5-27B-PQ2_0-mtp.gguf')
+    Update-HuggingFaceFile $repo 'Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf' (Join-Path $modelRoot 'Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf')
     Invoke-WebRequest -Uri "https://huggingface.co/$repo/raw/main/README.md" -Headers $headers -OutFile (Join-Path $Root 'docs\BONSAI-2.5-MODEL-CARD.md')
     Invoke-WebRequest -Uri "https://huggingface.co/$repo/raw/main/LICENSE" -Headers $headers -OutFile (Join-Path $Root 'docs\LICENSE.BONSAI-2.5.Apache-2.0.txt')
 

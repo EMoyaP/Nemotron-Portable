@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 export NEMOTRON_NO_BROWSER=1
-if ! curl --silent --output /dev/null --max-time 1 http://127.0.0.1:8080/; then
-  bash "$ROOT/INICIAR-RASPBERRY.sh"
+if ! curl --silent --fail --output /dev/null --max-time 1 http://127.0.0.1:8080/health; then
+  bash "$ROOT/config/iniciar-nemotron-raspberry.sh"
 fi
 
 if [[ ! -f "$ROOT/agent/agente_local.py" ]]; then

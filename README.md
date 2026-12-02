@@ -15,8 +15,10 @@ Los actualizadores descargan el GGUF oficial, el runtime de su plataforma y la d
 
 ## Inicio
 
-- Windows: doble clic en `INICIAR-WINDOWS.cmd`.
-- Raspberry Pi/Linux ARM64: `bash INICIAR-RASPBERRY.sh`.
+- Windows: doble clic en `INICIAR-WINDOWS.cmd`. Muestra el hardware detectado y permite elegir chatbot Nemotron o agente; ajusta el contexto de Nemotron y solo ofrece Bonsai si hay margen seguro de RAM.
+- Raspberry Pi/Linux ARM64: `bash INICIAR-RASPBERRY.sh`. Muestra un selector de chatbot o agente Nemotron y ajusta el contexto según la RAM; requiere una Raspberry Pi 5 con al menos 8 GB de RAM.
+
+En Windows, el selector usa Nemotron a 2.048, 4.096 u 8.192 tokens según RAM total y disponible. El modo agente elige Bonsai solo si el USB contiene su modelo y runtime, hay al menos 16 GB de RAM total y 10 GB disponibles; en caso contrario inicia el agente Nemotron. La GPU se muestra como información: el runtime de Bonsai incluido actualmente es CPU, así que la VRAM no se usa para decidir ni para acelerar Bonsai.
 
 El servidor queda limitado a `http://127.0.0.1:8080`; la API compatible con OpenAI se ofrece en `/v1/chat/completions`.
 

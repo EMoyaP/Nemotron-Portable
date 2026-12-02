@@ -30,14 +30,14 @@ if not exist "%ROOT%agent\agente_local.py" (
   exit /b 1
 )
 
-curl.exe --silent --output NUL --max-time 1 http://127.0.0.1:8081/ >NUL 2>&1
+curl.exe --silent --fail --output NUL --max-time 1 http://127.0.0.1:8081/health >NUL 2>&1
 if not errorlevel 1 goto :start_agent
 
 echo Iniciando Bonsai 2.5 27B en http://127.0.0.1:8081
 echo Contexto: %BONSAI_CONTEXT% tokens.
 start "Bonsai local" /b "%RUNTIME%" -m "%MODEL%" --mmproj "%MMPROJ%" --host 127.0.0.1 --port 8081 -c %BONSAI_CONTEXT% --jinja
 for /L %%I in (1,1,90) do (
-  curl.exe --silent --output NUL --max-time 1 http://127.0.0.1:8081/ >NUL 2>&1
+  curl.exe --silent --fail --output NUL --max-time 1 http://127.0.0.1:8081/health >NUL 2>&1
   if not errorlevel 1 goto :start_agent
   ping 127.0.0.1 -n 2 >NUL
 )

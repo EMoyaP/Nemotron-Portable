@@ -2,7 +2,7 @@
 setlocal
 set "ROOT=%~dp0"
 set "NEMOTRON_NO_BROWSER=1"
-call "%ROOT%INICIAR-WINDOWS.cmd"
+call "%ROOT%config\iniciar-nemotron-windows.cmd"
 if errorlevel 1 exit /b 1
 
 if not exist "%ROOT%agent\agente_local.py" (

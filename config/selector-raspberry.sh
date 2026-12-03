@@ -15,13 +15,12 @@ fi
 if (( total_gib >= 12 && available_gib >= 8 )); then CONTEXT_SIZE=4096; else CONTEXT_SIZE=2048; fi
 export NEMOTRON_CONTEXT="$CONTEXT_SIZE"
 
-printf '\nNEMOTRON PORTABLE - selector local\n'
+printf '\nUGIA PORTABLE - selector local\n'
 printf 'RAM: %s GB total / %s GB disponible | CPU: %s núcleos\n' "$total_gib" "$available_gib" "$cores"
 printf 'Perfil Nemotron para Raspberry: %s tokens\n\n' "$CONTEXT_SIZE"
-printf '1. Chatbot Nemotron\n2. Agente local Nemotron\n0. Salir\n'
+printf '1. Chatbot Nemotron\n0. Salir\n'
 read -r -p 'Elige una opción: ' choice
 case "$choice" in
   1) exec bash "$ROOT/config/iniciar-nemotron-raspberry.sh" ;;
-  2) exec bash "$ROOT/INICIAR-AGENTE-RASPBERRY.sh" ;;
   *) echo 'No se inicio ningun servicio.' ;;
 esac

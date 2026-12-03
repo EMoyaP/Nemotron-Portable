@@ -33,8 +33,14 @@ SERVER_PID=$!
 for _ in $(seq 1 60); do
   if curl --silent --fail --output /dev/null --max-time 1 http://127.0.0.1:8080/health; then
     if [[ "${NEMOTRON_NO_BROWSER:-}" == "1" ]]; then echo "Servidor local disponible en http://127.0.0.1:8080"; exit 0; fi
+    if command -v python3 >/dev/null 2>&1; then
+      status=0
+      UGIA_LLM_PORT=8080 UGIA_MODEL=Nemotron python3 "$ROOT/chat/app.py" || status=$?
+      kill "$SERVER_PID" 2>/dev/null || true
+      wait "$SERVER_PID" 2>/dev/null || true
+      exit "$status"
+    fi
     if command -v xdg-open >/dev/null 2>&1; then xdg-open http://127.0.0.1:8080/ >/dev/null 2>&1 || true; fi
-    echo "Interfaz abierta en http://127.0.0.1:8080"
     wait "$SERVER_PID"
     exit $?
   fi

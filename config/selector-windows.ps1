@@ -25,7 +25,7 @@ $canBonsai = $totalRamGiB -ge 16 -and $availableRamGiB -ge 10 -and (Test-Path -L
 if ($canBonsai) { $env:BONSAI_CONTEXT = if ($availableRamGiB -ge 18) { 8192 } else { 4096 } }
 
 Clear-Host
-Write-Host 'NEMOTRON PORTABLE - selector local' -ForegroundColor Cyan
+Write-Host 'UGIA PORTABLE - selector local' -ForegroundColor Cyan
 Write-Host "RAM: $totalRamGiB GB total / $availableRamGiB GB disponible"
 Write-Host "CPU: $cpuName ($logicalCores hilos)"
 Write-Host ("GPU: " + ($gpus -join '; '))
@@ -34,20 +34,15 @@ if ($canBonsai) { Write-Host "Perfil avanzado disponible: Bonsai ($($env:BONSAI_
 else { Write-Host 'Perfil avanzado: no se ofrece; falta margen seguro de RAM o el modelo Bonsai.' -ForegroundColor Yellow }
 Write-Host ''
 Write-Host '1. Chatbot Nemotron (perfil automatico)'
-Write-Host '2. Agente local (perfil automatico)'
+if ($canBonsai) { Write-Host '2. Chatbot Bonsai' }
 Write-Host '0. Salir'
 $choice = (Read-Host 'Elige una opción').Trim()
 
 switch ($choice) {
     '1' { & (Join-Path $Root 'config\iniciar-nemotron-windows.cmd'); exit $LASTEXITCODE }
     '2' {
-        if ($canBonsai) {
-            Write-Host 'Iniciando agente avanzado Bonsai...' -ForegroundColor Green
-            & (Join-Path $Root 'INICIAR-AGENTE-BONSAI-WINDOWS.cmd')
-        } else {
-            Write-Host 'Iniciando agente Nemotron...' -ForegroundColor Cyan
-            & (Join-Path $Root 'INICIAR-AGENTE-WINDOWS.cmd')
-        }
+        if (-not $canBonsai) { Write-Host 'Bonsai no disponible.'; exit 1 }
+        & (Join-Path $Root 'INICIAR-BONSAI-WINDOWS.cmd')
         exit $LASTEXITCODE
     }
     default { Write-Host 'No se inicio ningun servicio.'; exit 0 }

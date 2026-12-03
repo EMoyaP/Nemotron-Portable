@@ -37,5 +37,11 @@ if "%NEMOTRON_NO_BROWSER%"=="1" (
   echo Servidor local disponible en http://127.0.0.1:8080
   exit /b 0
 )
-start "" "http://127.0.0.1:8080"
-echo Interfaz abierta en el navegador predeterminado.
+where python >NUL 2>&1
+if errorlevel 1 (
+  start "" "http://127.0.0.1:8080"
+  exit /b 0
+)
+set "UGIA_LLM_PORT=8080"
+set "UGIA_MODEL=Nemotron"
+python "%ROOT%chat\app.py"

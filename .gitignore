@@ -1,15 +1,6 @@
-# Model weights and downloaded runtimes are installed on the USB, never committed.
-model/
-runtime/
-docs/
-_downloads/
-_update-*/
-workspace/
-workspace-bonsai/
-.codex-attachments/
+data/
+models/
 __pycache__/
-bonsai/model/
-bonsai/runtime/
 *.gguf
-*.download
-*.previous
+*.safetensors
+.env

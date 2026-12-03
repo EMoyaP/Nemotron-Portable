@@ -23,3 +23,10 @@ Target: Lenovo Windows, 64 GB RAM / 8 GB VRAM. Reserve up to 200 GB SSD for futu
 - Run tests: `python -m unittest discover -s tests -v`.
 
 See [ROADMAP.md](ROADMAP.md) for acceptance criteria. No model weights, user history or downloaded runtimes are committed. The MVP has not been validated on the target hardware.
+
+## Herramientas del frontal
+
+- Archivos e imágenes, arrastrar y soltar, Ctrl+V, portapapeles, captura de ventana/pantalla y cámara mediante permisos del navegador. Se pueden quitar adjuntos antes de enviar.
+- Seis adjuntos, máximo 12 MiB cada uno; texto UTF-8 y extracción básica de DOCX/PPTX/XLSX. PDF textual requiere pypdf; OCR no integrado. No conserva tablas ni maquetación.
+- Las imágenes necesitan un modelo visual local con su proyector, configurado mediante UGIA_VISION_PORT y UGIA_VISION_MODEL. Si falta, se rechaza la petición; nunca se usa una API externa.
+- El historial guarda el nombre de los adjuntos, no los binarios. La exportación y eliminación operan sobre conversaciones locales. Las pruebas nuevas están en tests/test_attachments.py. No se ha validado aún con modelos reales.

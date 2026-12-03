@@ -30,3 +30,11 @@ See [ROADMAP.md](ROADMAP.md) for acceptance criteria. No model weights, user his
 - Seis adjuntos, máximo 12 MiB cada uno; texto UTF-8 y extracción básica de DOCX/PPTX/XLSX. PDF textual requiere pypdf; OCR no integrado. No conserva tablas ni maquetación.
 - Las imágenes necesitan un modelo visual local con su proyector, configurado mediante UGIA_VISION_PORT y UGIA_VISION_MODEL. Si falta, se rechaza la petición; nunca se usa una API externa.
 - El historial guarda el nombre de los adjuntos, no los binarios. La exportación y eliminación operan sobre conversaciones locales. Las pruebas nuevas están en tests/test_attachments.py. No se ha validado aún con modelos reales.
+
+## Instalador Windows x64 — perfil inicial
+
+Desde el código descargado, doble clic en `INSTALAR-UGIA-STUDIO.cmd` (Internet necesario). Prepara Python firmado, llama.cpp fijado a b12921, Nanbeige Q4_K_M, Qwen3-VL 4B y proyector, pypdf con hash, y Clover opcional. Se comprueba SHA-256 de los ZIP y pesos; las revisiones de modelos se fijan en studio-config.json. Requiere 32 GB RAM como mínimo (64 recomendados), espacio libre aproximado 38 GiB sin Clover o 65 GiB con Clover. Si el controlador NVIDIA es compatible, usa CUDA; si no, CPU. El perfil visual se ejecuta en CPU para no competir por la GPU, no es aún gestión dinámica.
+
+Para iniciar sin red, doble clic en `INICIAR-UGIA-STUDIO-WINDOWS.cmd`. Se inicia conversación y visión local; pulsa Intro en la consola para cerrar. El instalador conserva modelos y datos en la carpeta elegida. No borra datos al desinstalar. No se incluyen modelos en Git.
+
+Para compilar el instalador gráfico `UGIA-Studio-Setup.exe`, abrir `installer/UGIA-Studio.iss` con Inno Setup 6.4+ en Windows y compilar. El EXE todavía no está construido ni firmado; los scripts se han publicado pero no probado en Windows. El perfil actual no instala todavía ComfyUI/FLUX, vídeo, voz ni agentes. El objetivo completo sigue en ROADMAP.md.

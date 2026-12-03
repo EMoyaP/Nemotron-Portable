@@ -1,8 +1,10 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-where python >nul 2>nul || (echo Instala Python 3.10 o superior. & pause & exit /b 1)
-echo UGIA Studio - http://127.0.0.1:8765
-echo Requiere un servidor llama.cpp local ya iniciado en el puerto 8080.
-python app.py
-pause
+if not exist "%~dp0studio-config.json" (echo Ejecuta INSTALAR-UGIA-STUDIO.cmd primero. & pause & exit /b 1)
+set /p "CHOICE=Modelo: 1 Nanbeige / 2 Clover (si instalado): "
+set "MODEL=nanbeige"
+if "%CHOICE%"=="2" set "MODEL=clover"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\launch.ps1" -Model %MODEL%
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" pause
+exit /b %RC%

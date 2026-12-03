@@ -1,0 +1,56 @@
+[Setup]
+AppId=UGIA.Studio
+AppName=UGIA Studio
+AppVersion=0.2.0
+DefaultDirName={localappdata}\UGIA Studio
+DefaultGroupName=UGIA Studio
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\dist
+OutputBaseFilename=UGIA-Studio-Setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayName=UGIA Studio
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[Tasks]
+Name: "clover"; Description: "Instalar Clover como segundo modelo (23 GB adicionales)"; Flags: unchecked
+Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
+
+[Files]
+Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\attachments.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\static\*"; DestDir: "{app}\static"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\tests\*.py"; DestDir: "{app}\tests"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bootstrap.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "launch.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "requirements.txt"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "..\INSTALAR-UGIA-STUDIO.cmd"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\UGIA Studio"; Filename: "{app}\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; WorkingDir: "{app}"
+Name: "{userdesktop}\UGIA Studio"; Filename: "{app}\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\Reparar instalación"; Filename: "{app}\INSTALAR-UGIA-STUDIO.cmd"; WorkingDir: "{app}"
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Args: String;
+  ResultCode: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\bootstrap.ps1') + '"';
+    if not WizardIsTaskSelected('clover') then Args := Args + ' -SkipClover';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+      RaiseException('No se pudo iniciar el instalador de dependencias.');
+    if ResultCode <> 0 then RaiseException('Instalación incompleta. Consulta data\setup.log y ejecuta Reparar instalación.');
+  end;
+end;

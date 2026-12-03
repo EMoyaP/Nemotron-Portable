@@ -4,3 +4,8 @@ __pycache__/
 *.gguf
 *.safetensors
 .env
+
+/runtime/
+/downloads/
+/dist/
+/studio-config.json*

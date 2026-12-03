@@ -1,0 +1,6 @@
+data/
+models/
+__pycache__/
+*.gguf
+*.safetensors
+.env

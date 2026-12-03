@@ -19,3 +19,9 @@ Asistente de conversación local y portátil, sin agentes, terminal, MCP ni edic
 - Móvil: aplicación Android independiente, en diseño; rama provisional ugia-movil.
 
 El nombre del modelo Nemotron se conserva en sus archivos y referencias de licencia. El cambio de marca no cambia la licencia del modelo.
+
+## Preparación y validación
+
+Bonsai es una descarga opcional en Windows: ejecuta `set UGIA_INSTALL_BONSAI=1` antes de ACTUALIZAR-WINDOWS.cmd si lo necesitas. Se conserva el modelo básico Nemotron. Se han añadido manejo de primera instalación, exportación y borrado de conversaciones y selección del identificador real del modelo servido.
+
+Pruebas de API con motor simulado: `python -m unittest discover -s chat/tests -v`. No sustituyen la prueba offline con GGUF en el equipo. Las descargas de modelos y runtimes requieren Internet; los pesos no se versionan.

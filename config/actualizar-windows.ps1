@@ -6,13 +6,13 @@ $headers = @{ 'User-Agent' = 'Nemotron-Portable-Updater' }
 $stage = Join-Path $root '_update-windows'
 
 try {
-    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    New-Item -ItemType Directory -Force -Path $stage, (Split-Path -Parent $modelPath), (Join-Path $root 'runtime') | Out-Null
     Write-Host 'Consultando la version oficial del modelo...'
     $tree = Invoke-RestMethod -Uri 'https://huggingface.co/api/models/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB/tree/main?recursive=false&expand=true' -Headers $headers
     $remoteModel = $tree | Where-Object { $_.path -eq 'Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf' }
     $expectedHash = [string]$remoteModel.lfs.oid
     if (-not $expectedHash) { throw 'No se pudo obtener el hash oficial del modelo.' }
-    $currentHash = (Get-FileHash -LiteralPath $modelPath -Algorithm SHA256).Hash.ToLower()
+    $currentHash = if (Test-Path -LiteralPath $modelPath) { (Get-FileHash -LiteralPath $modelPath -Algorithm SHA256).Hash.ToLower() } else { '' }
 
     if ($currentHash -ne $expectedHash.ToLower()) {
         $temporaryModel = "$modelPath.download"
@@ -21,9 +21,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'La descarga del modelo fallo.' }
         $downloadedHash = (Get-FileHash -LiteralPath $temporaryModel -Algorithm SHA256).Hash.ToLower()
         if ($downloadedHash -ne $expectedHash.ToLower()) { throw 'El hash del modelo descargado no coincide.' }
-        Move-Item -LiteralPath $modelPath -Destination "$modelPath.previous" -Force
+        if (Test-Path -LiteralPath $modelPath) { Move-Item -LiteralPath $modelPath -Destination "$modelPath.previous" -Force }
         Move-Item -LiteralPath $temporaryModel -Destination $modelPath -Force
-        Remove-Item -LiteralPath "$modelPath.previous" -Force
+        Remove-Item -LiteralPath "$modelPath.previous" -Force -ErrorAction SilentlyContinue
     } else {
         Write-Host 'El modelo ya esta actualizado.'
     }
@@ -48,16 +48,18 @@ try {
         Expand-Archive -LiteralPath $archive -DestinationPath $newRuntime -Force
         if (-not (Test-Path (Join-Path $newRuntime 'llama-server.exe'))) { throw 'Runtime Windows incompleto.' }
         Set-Content -LiteralPath (Join-Path $newRuntime 'VERSION.txt') -Value $tag -NoNewline
-        Move-Item -LiteralPath $runtime -Destination "$runtime.previous" -Force
+        if (Test-Path -LiteralPath $runtime) { Move-Item -LiteralPath $runtime -Destination "$runtime.previous" -Force }
         Move-Item -LiteralPath $newRuntime -Destination $runtime -Force
-        Remove-Item -LiteralPath "$runtime.previous" -Recurse -Force
+        Remove-Item -LiteralPath "$runtime.previous" -Recurse -Force -ErrorAction SilentlyContinue
         Write-Host "Runtime Windows actualizado a $tag."
     } else {
         Write-Host 'El runtime Windows ya esta actualizado.'
     }
 
-    Write-Host 'Actualizando Bonsai 2.5 27B y su runtime oficial...'
-    & (Join-Path $PSScriptRoot 'actualizar-bonsai-windows.ps1') -Root $root
+    if ($env:UGIA_INSTALL_BONSAI -eq '1') {
+        Write-Host 'Actualizando Bonsai 2.5 27B y su runtime oficial...'
+        & (Join-Path $PSScriptRoot 'actualizar-bonsai-windows.ps1') -Root $root
+    } else { Write-Host 'Bonsai es opcional: establece UGIA_INSTALL_BONSAI=1 para instalarlo.' }
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath "$modelPath.download" -Force -ErrorAction SilentlyContinue

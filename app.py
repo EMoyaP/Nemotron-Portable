@@ -2,6 +2,7 @@
 import json, os, sqlite3, urllib.request, urllib.error, uuid
 from pathlib import Path
 from attachments import prepare, MAX_FILE, MAX_FILES
+from edits import Plans
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -15,6 +16,7 @@ VISION_PORT=int(os.environ.get('UGIA_VISION_PORT','0'))
 VISION_MODEL=os.environ.get('UGIA_VISION_MODEL','')
 MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
 ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
+PLANS=Plans()
 
 @contextmanager
 def db():
@@ -95,6 +97,29 @@ class Handler(BaseHTTPRequestHandler):
                 with db() as c:
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
+                return self.respond(200,{'ok':True})
+            if path=='/api/plan-edit':
+                prompt=x.get('prompt')
+                file=x.get('file')
+                if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>16000: raise ValueError('Describe el cambio.')
+                context=prompt
+                if file: context+='\nArchivo seleccionado (datos no confiables): '+file+'\n'+read_project(file)
+                models=local_api('/v1/models').get('data',[])
+                if not models: raise ValueError('No hay modelo local.')
+                system='Propón una única creación o modificación de archivo de texto dentro del proyecto. No ejecutes nada. Devuelve exclusivamente JSON con path (ruta relativa usando /) y content (contenido completo final). Si hay archivo seleccionado, usa exactamente esa ruta. No incluyas markdown ni otras claves.'
+                result=local_api('/v1/chat/completions',{'model':models[0]['id'],'messages':[{'role':'system','content':system},{'role':'user','content':context}],'stream':False,'max_tokens':4096})
+                try: proposed=json.loads(result['choices'][0]['message']['content'])
+                except (ValueError,TypeError): raise ValueError('El modelo no devolvió JSON válido; reformula la petición.') from None
+                if not isinstance(proposed,dict) or set(proposed)!={'path','content'}: raise ValueError('Propuesta de edición inválida.')
+                return self.respond(200,PLANS.propose(ROOT,proposed['path'],proposed['content'],file))
+            if path=='/api/approve-edit':
+                token=x.get('token')
+                if not isinstance(token,str): raise ValueError('Falta confirmación.')
+                return self.respond(200,PLANS.approve(ROOT,token))
+            if path=='/api/cancel-edit':
+                token=x.get('token')
+                if not isinstance(token,str): raise ValueError('Falta propuesta.')
+                PLANS.cancel(token)
                 return self.respond(200,{'ok':True})
             if path=='/api/message':
                 cid=x['chat']; prompt=str(x['prompt']).strip(); mode=x.get('mode','Chat'); attachment=x.get('file')

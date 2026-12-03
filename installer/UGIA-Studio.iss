@@ -24,6 +24,7 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 [Files]
 Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\attachments.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\edits.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\static\*"; DestDir: "{app}\static"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\tests\*.py"; DestDir: "{app}\tests"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion

@@ -1,0 +1,47 @@
+name: UGIA Studio validation and installer
+on:
+  push:
+    branches: [ugia-studio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Python tests
+        run: |
+          python -m compileall -q app.py attachments.py
+          python -m unittest discover -s tests -v
+      - name: Validate frontend JavaScript
+        run: |
+          python -c "from pathlib import Path; import re; s=Path('static/index.html').read_text(encoding='utf-8'); Path('frontend-check.js').write_text(re.search(r'<script>(.*?)</script>',s,re.S).group(1),encoding='utf-8')"
+          node --check frontend-check.js
+      - name: Validate PowerShell syntax
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem installer/*.ps1) {
+            $tokens=$null; $errors=$null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors) { $errors | Format-List; throw "PowerShell syntax error: $file" }
+          }
+      - name: Compile setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc installer/UGIA-Studio.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          if (!(Test-Path dist/UGIA-Studio-Setup.exe)) {throw 'Installer missing'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UGIA-Studio-Setup-unsigned
+          path: dist/UGIA-Studio-Setup.exe
+          if-no-files-found: error

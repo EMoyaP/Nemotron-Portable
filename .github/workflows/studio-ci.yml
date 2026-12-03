@@ -15,7 +15,7 @@ jobs:
           python-version: '3.13'
       - name: Python tests
         run: |
-          python -m compileall -q app.py attachments.py
+          python -m compileall -q app.py attachments.py edits.py
           python -m unittest discover -s tests -v
       - name: Validate frontend JavaScript
         run: |

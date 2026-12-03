@@ -40,9 +40,10 @@ def local_api(path, payload=None, port=None):
 
 def read_project(relative):
     if not isinstance(relative,str) or not relative or Path(relative).is_absolute(): raise ValueError('Ruta relativa necesaria.')
-    p=(ROOT/relative).resolve()
-    if not p.is_relative_to(ROOT) or not p.is_file(): raise ValueError('Archivo no permitido o inexistente.')
-    if any(x.startswith('.') for x in (*Path(relative).parts,*p.relative_to(ROOT).parts)): raise ValueError('Archivos ocultos no permitidos.')
+    root=ROOT.resolve()
+    p=(root/relative).resolve()
+    if not p.is_relative_to(root) or not p.is_file(): raise ValueError('Archivo no permitido o inexistente.')
+    if any(x.startswith('.') for x in (*Path(relative).parts,*p.relative_to(root).parts)): raise ValueError('Archivos ocultos no permitidos.')
     if p.stat().st_size>100_000: raise ValueError('Archivo demasiado grande (máximo 100 KB).')
     return p.read_text(encoding='utf-8')
 

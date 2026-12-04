@@ -1,15 +1,19 @@
-param([ValidateSet('nanbeige','clover')][string]$Model='nanbeige')
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
-$selected=$cfg.models|Where-Object {$_.id -eq $Model}|Select-Object -First 1
+if ($cfg.schema -ne 2 -or $cfg.runtime_tag -ne 'b12973') {throw 'Ejecuta INSTALAR-UGIA-STUDIO.cmd para migrar a Qwen4.'}
+$selected=$cfg.models|Where-Object {$_.id -eq 'qwen4'}|Select-Object -First 1
+$ctx=if ($PSBoundParameters.ContainsKey('Context')) {$Context} else {[int]$cfg.context}
+$layers=if ($GpuLayers -ge 0) {$GpuLayers} else {[int]$cfg.gpu_layers}
 if (-not $selected) {throw 'Modelo no instalado.'}
 $models=Join-Path $root 'models';$data=Join-Path $root 'data'
-$env:NEMOTRON_MODEL='local-model';$env:NEMOTRON_LLM_PORT='8080';$env:NEMOTRON_PORT='8765'
+foreach ($file in (@($cfg.shards)+@($cfg.projector))) {if (-not (Test-Path -LiteralPath (Join-Path $models $file.file))) {throw "Archivo faltante: $($file.file). Repara la instalación."}}
+$env:NEMOTRON_MODEL='qwen4-local';$env:NEMOTRON_LLM_PORT='8080';$env:NEMOTRON_PORT='8765'
 $env:NEMOTRON_DATA=$data;$env:NEMOTRON_PROJECTS=Join-Path $data 'projects'
-$env:UGIA_VISION_PORT='8082';$env:UGIA_VISION_MODEL='vision-local'
+$env:UGIA_VISION_PORT='8080';$env:UGIA_VISION_MODEL='qwen4-local'
 $env:HF_HUB_OFFLINE='1';$env:TRANSFORMERS_OFFLINE='1';$env:HF_HUB_DISABLE_TELEMETRY='1'
-foreach ($port in @(8080,8082,8765)) {if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {throw "Puerto $port ocupado. Cierra la instancia anterior."}}
+foreach ($port in @(8080,8765)) {if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {throw "Puerto $port ocupado. Cierra la instancia anterior."}}
 $processes=@()
 function Wait-Ready($process,[string]$url,[int]$seconds) {
     for ($i=0;$i -lt $seconds;$i++) {
@@ -23,13 +27,11 @@ function Wait-Ready($process,[string]$url,[int]$seconds) {
 }
 try {
     $gguf=Join-Path $models $selected.file
-    $args="-m ""$gguf"" --host 127.0.0.1 --port 8080 -c $($cfg.context) -ngl $($cfg.gpu_layers) --alias local-model --jinja"
+    $proj=Join-Path $models $cfg.projector.file
+    $args="-m ""$gguf"" --mmproj ""$proj"" --host 127.0.0.1 --port 8080 -c $ctx -ngl $layers --no-mmproj-offload --alias qwen4-local --jinja --flash-attn auto"
+    Write-Host "Qwen4-35B-A3B: contexto $ctx, capas GPU $layers, texto y visión en un motor."
     $p=Start-Process -FilePath $cfg.server -ArgumentList $args -WorkingDirectory (Split-Path -Parent $cfg.server) -PassThru -RedirectStandardOutput (Join-Path $data 'llm-out.log') -RedirectStandardError (Join-Path $data 'llm-error.log')
     $processes+= $p; Wait-Ready $p 'http://127.0.0.1:8080/health' 600
-    $vision=Join-Path $models $cfg.vision.file;$proj=Join-Path $models $cfg.projector.file
-    $args="-m ""$vision"" --mmproj ""$proj"" --host 127.0.0.1 --port 8082 -c 8192 -ngl 0 --no-mmproj-offload --alias vision-local --jinja"
-    $p=Start-Process -FilePath $cfg.server -ArgumentList $args -WorkingDirectory (Split-Path -Parent $cfg.server) -PassThru -RedirectStandardOutput (Join-Path $data 'vision-out.log') -RedirectStandardError (Join-Path $data 'vision-error.log')
-    $processes+= $p; Wait-Ready $p 'http://127.0.0.1:8082/health' 600
     $p=Start-Process -FilePath $cfg.python -ArgumentList ('"'+(Join-Path $root 'app.py')+'"') -WorkingDirectory $root -PassThru
     $processes+= $p; Wait-Ready $p 'http://127.0.0.1:8765/api/status' 30
     Start-Process 'http://127.0.0.1:8765'

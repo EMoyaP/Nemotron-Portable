@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.2.0
+AppVersion=0.3.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -18,7 +18,6 @@ UninstallDisplayName=UGIA Studio
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Tasks]
-Name: "clover"; Description: "Instalar Clover como segundo modelo (23 GB adicionales)"; Flags: unchecked
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 
 [Files]
@@ -49,7 +48,6 @@ begin
   if CurStep = ssPostInstall then
   begin
     Args := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\bootstrap.ps1') + '"';
-    if not WizardIsTaskSelected('clover') then Args := Args + ' -SkipClover';
     if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args, ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, ResultCode) then
       RaiseException('No se pudo iniciar el instalador de dependencias.');
     if ResultCode <> 0 then RaiseException('Instalación incompleta. Consulta data\setup.log y ejecuta Reparar instalación.');

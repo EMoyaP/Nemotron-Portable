@@ -12,7 +12,7 @@ Local agentic and multimodal AI workstation for Windows. This repository tree is
 3. Double-click `INICIAR-UGIA-STUDIO-WINDOWS.cmd` and open http://127.0.0.1:8765.
 4. Put text files into `data/projects/` or set `NEMOTRON_PROJECTS` before launch.
 
-Target: Lenovo Windows, 64 GB RAM / 8 GB VRAM. Reserve up to 200 GB SSD for future full installation. Nanbeige4.3-33B and Clover 35B-A3B are candidates pending local verification, not bundled.
+Target: Lenovo Windows, 64 GB RAM / 8 GB VRAM. Reserve up to 200 GB SSD for future full installation. Qwen4-35B-A3B UD-Q4_K_M is the default model, pending hardware validation, not bundled.
 
 ## Current MVP
 
@@ -33,12 +33,16 @@ See [ROADMAP.md](ROADMAP.md) for acceptance criteria. No model weights, user his
 
 ## Instalador Windows x64 — perfil inicial
 
-Desde el código descargado, doble clic en `INSTALAR-UGIA-STUDIO.cmd` (Internet necesario). Prepara Python firmado, llama.cpp fijado a b12921, Nanbeige Q4_K_M, Qwen3-VL 4B y proyector, pypdf con hash, y Clover opcional. Se comprueba SHA-256 de los ZIP y pesos; las revisiones de modelos se fijan en studio-config.json. Requiere 32 GB RAM como mínimo (64 recomendados), espacio libre aproximado 38 GiB sin Clover o 65 GiB con Clover. Si el controlador NVIDIA es compatible, usa CUDA; si no, CPU. El perfil visual se ejecuta en CPU para no competir por la GPU, no es aún gestión dinámica.
+Desde el código descargado, doble clic en `INSTALAR-UGIA-STUDIO.cmd` con Internet. Se prepara Python firmado, llama.cpp b12973 (CPU o CUDA), Qwen4-35B-A3B UD-Q4_K_M en dos fragmentos y mmproj-BF16.gguf de la misma revisión de unsloth/Qwen4-35B-A3B-GGUF. Se comprueba SHA-256 de los ZIP y pesos. No se borran modelos anteriores ni datos. Se recomiendan 64 GB RAM, 8 GB VRAM y 50 GiB libres para este perfil inicial; 200 GB para el objetivo completo. Se verifica espacio antes de cada descarga.
 
-Para iniciar sin red, doble clic en `INICIAR-UGIA-STUDIO-WINDOWS.cmd`. Se inicia conversación y visión local; pulsa Intro en la consola para cerrar. El instalador conserva modelos y datos en la carpeta elegida. No borra datos al desinstalar. No se incluyen modelos en Git.
+Para iniciar sin red, doble clic en `INICIAR-UGIA-STUDIO-WINDOWS.cmd`. Se inicia un único servidor de conversación y visión (alias qwen4-local, puerto 8080), contexto de 32768 con 60 GiB RAM o más, 8192 en otros equipos compatibles, capas GPU conservadoras y Flash Attention automático; pulsa Intro en la consola para cerrar. El instalador conserva modelos y datos en la carpeta elegida. No borra datos al desinstalar. No se incluyen modelos en Git.
 
 Para compilar el instalador gráfico `UGIA-Studio-Setup.exe`, abrir `installer/UGIA-Studio.iss` con Inno Setup 6.4+ en Windows y compilar. El EXE todavía no está construido ni firmado; los scripts se han publicado pero no probado en Windows. El perfil actual no instala todavía ComfyUI/FLUX, vídeo, voz ni agentes. El objetivo completo sigue en ROADMAP.md.
 
 ## Edición asistida
 
 Selecciona un archivo del proyecto y describe el cambio, o deja la selección vacía para proponer uno nuevo. Pulsa **Preparar cambio de archivo**. El modelo propone un único archivo UTF-8 de hasta 64 KiB. La interfaz muestra el diff y el contenido final. Solo **Aplicar cambio** escribe el archivo; el token es de un solo uso, expira a los diez minutos y se invalida si el archivo ha cambiado. Se bloquean rutas externas, ocultas, enlaces y extensiones no admitidas. No hay ejecución de código ni sandbox de procesos; no uses proyectos que otras aplicaciones estén modificando concurrentemente. Terminal, subagentes, MCP y ejecución autónoma siguen pendientes.
+
+## Migración Qwen4 (0.3.0)
+
+Qwen4 sustituye los perfiles Nanbeige, Clover y Qwen3-VL. Para actualizar, conserva data/ y models/, actualiza el código y ejecuta el instalador de nuevo. El esquema anterior de configuración requiere migración. Si falta memoria, prueba `powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\launch.ps1 -Context 8192 -GpuLayers 0`. El contexto de 1M y MTP no se habilitan por defecto. No se ha verificado todavía la inferencia en el Lenovo. La compilación de Setup y las pruebas de código no validan por sí solas el modelo. Fuentes: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF y https://github.com/ggml-org/llama.cpp/releases/tag/b12973.

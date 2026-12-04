@@ -1,4 +1,4 @@
-param([string]$Root=(Split-Path -Parent $PSScriptRoot),[switch]$SkipClover)
+param([string]$Root=(Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath($Root)
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {throw 'Se requiere Windows x64.'}
@@ -11,8 +11,7 @@ try {
     $ram=[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)
     if ($ram -lt 32) {throw 'Se requieren 32 GB RAM; se recomiendan 64 GB.'}
     $drive=[IO.DriveInfo]::new([IO.Path]::GetPathRoot($Root))
-    $min=if ($SkipClover) {38GB} else {65GB}
-    if ($drive.AvailableFreeSpace -lt $min -and -not (Test-Path (Join-Path $Root 'studio-config.json'))) {throw 'Espacio insuficiente.'}
+    if ($drive.AvailableFreeSpace -lt 5GB) {throw 'Espacio insuficiente para actualizar el entorno.'}
     $vram=0; $cuda=0
     if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
         $raw=& nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>$null
@@ -40,11 +39,25 @@ try {
         $meta=Invoke-RestMethod -Uri "https://huggingface.co/api/models/$Repository" -Headers $headers
         $rev=if ($Revision) {$Revision} else {[string]$meta.sha}
         if ($rev -notmatch '^[a-f0-9]{40}$') {throw "Revisión inválida: $Repository"}
-        $items=Invoke-RestMethod -Uri "https://huggingface.co/api/models/$Repository/tree/$($rev)?recursive=false&expand=true" -Headers $headers
+        $directory=($Name -replace '/[^/]+$','')
+        $treePath=if ($Name.Contains('/')) {"/$directory"} else {''}
+        $items=Invoke-RestMethod -Uri "https://huggingface.co/api/models/$Repository/tree/$($rev)$($treePath)?recursive=false&expand=true" -Headers $headers
         $entry=@($items|Where-Object {$_.path -eq $Name})
         if ($entry.Count -ne 1 -or -not $entry[0].lfs.oid) {throw "GGUF no encontrado con hash: $Name"}
         Write-Host "Instalando $Alias ($([math]::Round($entry[0].size/1GB,1)) GiB)"
-        Download "https://huggingface.co/$Repository/resolve/$rev/$Name" (Join-Path $models $Name) ([string]$entry[0].lfs.oid)
+        $destination=Join-Path $models $Name
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+        $expected=[string]$entry[0].lfs.oid
+        if ((Test-Path -LiteralPath $destination) -and ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -eq $expected)) {
+            Write-Host "Archivo verificado: $Name"
+        } else {
+            $remaining=[int64]$entry[0].size
+            $partial="$destination.partial"
+            if (Test-Path -LiteralPath $partial) {$remaining=[math]::Max(0,$remaining-(Get-Item -LiteralPath $partial).Length)}
+            $free=([IO.DriveInfo]::new([IO.Path]::GetPathRoot($Root))).AvailableFreeSpace
+            if ($free -lt ($remaining+5GB)) {throw "Espacio insuficiente para $Name. No se borrarán los modelos anteriores."}
+            Download "https://huggingface.co/$Repository/resolve/$rev/$Name" $destination $expected
+        }
         return @{id=$Alias;file=$Name;repo=$Repository;revision=$rev;sha256=[string]$entry[0].lfs.oid;license=[string]$meta.cardData.license}
     }
     $pyRoot=Join-Path $runtime 'python'; $py=Join-Path $pyRoot 'python.exe'
@@ -60,12 +73,12 @@ try {
     }
     & $py -m pip --isolated install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r (Join-Path $Root 'installer\requirements.txt')
     if ($LASTEXITCODE -ne 0) {throw 'Instalación pypdf fallida.'}
-    $tag='b12921'; $release="https://github.com/ggml-org/llama.cpp/releases/download/$tag"
+    $tag='b12973'; $release="https://github.com/ggml-org/llama.cpp/releases/download/$tag"
     $kind=if ($vram -ge 4096 -and $cuda -ge 1204) {'cuda12'} else {'cpu'}
-    $packs=@(@{name="llama-$tag-bin-win-cpu-x64.zip";hash='808655544475b6902463826516d6a7095e1c6f5cf10f13407dc73396006a5687'})
+    $packs=@(@{name="llama-$tag-bin-win-cpu-x64.zip";hash='617e10f8d9ad0029660fa2507c330e2141f98fb29c8712af6f4e4af7a2b3785f'})
     if ($kind -eq 'cuda12') {
         $packs=@(
-            @{name="llama-$tag-bin-win-cuda-12.4-x64.zip";hash='add56ee19675cf7622dfcbe246a8ce2fbb25f8c3a09794f13c07a1eb67af670a'},
+            @{name="llama-$tag-bin-win-cuda-12.4-x64.zip";hash='a66111df88e53aef4cfb17309be34b5f368b8a072168efbf8764b49a7dff7aa2'},
             @{name='cudart-llama-bin-win-cuda-12.4-x64.zip';hash='8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6'})
     }
     $llamaDir=Join-Path $runtime "llama-$tag-$kind"
@@ -79,13 +92,13 @@ try {
     if (-not $server) {throw 'llama-server.exe no encontrado.'}
     & $server.FullName --version
     if ($LASTEXITCODE -ne 0) {throw 'El runtime no arranca. Revisa drivers y Visual C++.'}
-    $catalog=@()
-    $catalog+=Install-Model 'bartowski/Nanbeige_Nanbeige4.3-33B-GGUF' 'Nanbeige_Nanbeige4.3-33B-Q4_K_M.gguf' 'nanbeige'
-    if (-not $SkipClover) {$catalog+=Install-Model 'Diffuspace/Clover-35B-A3B-Preview-GGUF' 'Clover-35B-A3B-Preview-Q4_K_M.gguf' 'clover'}
-    $vision=Install-Model 'Qwen/Qwen3-VL-4B-Instruct-GGUF' 'Qwen3VL-4B-Instruct-Q4_K_M.gguf' 'vision'
-    $projector=Install-Model 'Qwen/Qwen3-VL-4B-Instruct-GGUF' 'mmproj-Qwen3VL-4B-Instruct-F16.gguf' 'projector' $vision.revision
-    $layers=if ($kind -eq 'cuda12') {[math]::Min(10,[math]::Max(1,[math]::Floor($vram/1024)))} else {0}
-    $cfg=@{server=$server.FullName;python=$py;context=8192;gpu_layers=$layers;models=$catalog;vision=$vision;projector=$projector;ram_gib=$ram;vram_mib=$vram;runtime=$kind;runtime_tag=$tag}
+    $repository='unsloth/Qwen4-35B-A3B-GGUF'
+    $first=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' 'qwen4'
+    $second=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf' 'qwen4-shard2' $first.revision
+    $projector=Install-Model $repository 'mmproj-BF16.gguf' 'qwen4-projector' $first.revision
+    $layers=if ($kind -eq 'cuda12') {[math]::Min(6,[math]::Max(1,[math]::Floor($vram/1536)))} else {0}
+    $ctx=if ($ram -ge 60) {32768} else {8192}
+    $cfg=@{schema=2;server=$server.FullName;python=$py;context=$ctx;gpu_layers=$layers;models=@($first);shards=@($first,$second);projector=$projector;ram_gib=$ram;vram_mib=$vram;runtime=$kind;runtime_tag=$tag}
     & $py -m unittest discover -s (Join-Path $Root 'tests') -v
     if ($LASTEXITCODE -ne 0) {throw 'Pruebas unitarias fallidas.'}
     $tmp=Join-Path $Root 'studio-config.json.tmp'

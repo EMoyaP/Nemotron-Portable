@@ -46,3 +46,7 @@ Selecciona un archivo del proyecto y describe el cambio, o deja la selección va
 ## Migración Qwen4 (0.3.0)
 
 Qwen4 sustituye los perfiles Nanbeige, Clover y Qwen3-VL. Para actualizar, conserva data/ y models/, actualiza el código y ejecuta el instalador de nuevo. El esquema anterior de configuración requiere migración. Si falta memoria, prueba `powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\launch.ps1 -Context 8192 -GpuLayers 0`. El contexto de 1M y MTP no se habilitan por defecto. No se ha verificado todavía la inferencia en el Lenovo. La compilación de Setup y las pruebas de código no validan por sí solas el modelo. Fuentes: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF y https://github.com/ggml-org/llama.cpp/releases/tag/b12973.
+
+## Claude Code compatibility · 0.4.0
+
+The QA / Claude Code panel reads project skills, general rules and CLAUDE.md. A restricted, manually approved MCP stdio client discovers and calls tools. See [QA-COMPATIBILITY.md](QA-COMPATIBILITY.md) for limitations and setup. No automatic hooks, agents or remote HTTP/OAuth.

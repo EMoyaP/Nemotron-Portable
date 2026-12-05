@@ -10,3 +10,5 @@ Hardware objetivo: Windows Lenovo, 64 GB RAM, 8 GB VRAM. GPU y CPU exactas sin c
 6. Instalador Windows, dependencias fijadas, catálogo local con hashes/licencias, diagnóstico, sin telemetría, prueba con red desconectada, pruebas de seguridad y recuperación de sesión.
 
 No declarar módulos completados hasta superar sus pruebas. Validar en Windows antes de publicar una versión estable.
+
+Phase 0.4: project inventory, selected skill context and manually approved MCP stdio implemented. Remaining: scoped rules, autonomous tool loops, remote MCP/OAuth, real QA validation, sandbox.

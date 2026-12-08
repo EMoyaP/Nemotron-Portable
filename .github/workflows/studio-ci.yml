@@ -8,11 +8,16 @@ permissions:
 jobs:
   validate:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Install exact runtime dependency
+        run: |
+          python -m pip --isolated install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r installer/requirements.txt
+          python -m pip --isolated check
       - name: Python tests
         run: |
           python -m compileall -q app.py attachments.py edits.py claude_compat.py mcp_compat.py memory_engine.py agent_runtime.py agent_cli.py agent_team.py execution_engine.py checkpoint_engine.py context_engine.py benchmark_team.py code_intelligence.py web_knowledge.py build_engine.py experience_engine.py

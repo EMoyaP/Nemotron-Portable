@@ -18,6 +18,15 @@ class AttachmentTests(unittest.TestCase):
         self.assertIn("Hola",prepare([item("doc.docx",buf.getvalue())])[0][0])
     def test_traversal_name(self):
         with self.assertRaises(ValueError):prepare([item("../file.txt",b"test")])
+    def test_installed_pdf_dependency(self):
+        try:from pypdf import PdfWriter
+        except ImportError:self.skipTest("Optional PDF dependency not installed")
+        buf=io.BytesIO()
+        writer=PdfWriter()
+        writer.add_blank_page(width=100,height=100)
+        writer.write(buf)
+        with self.assertRaisesRegex(ValueError,"PDF sin texto"):
+            prepare([item("blank.pdf",buf.getvalue())])
     def test_limit(self):
         with self.assertRaises(ValueError):prepare([item("a.txt",b"1")]*7)
 if __name__=="__main__":unittest.main()

@@ -1,4 +1,4 @@
-param([string]$Root=(Split-Path -Parent $PSScriptRoot))
+param([string]$Root=(Split-Path -Parent $PSScriptRoot),[switch]$RefreshModel)
 $ErrorActionPreference='Stop'
 $Root=[IO.Path]::GetFullPath($Root)
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {throw 'Se requiere Windows x64.'}
@@ -93,7 +93,40 @@ try {
     & $server.FullName --version
     if ($LASTEXITCODE -ne 0) {throw 'El runtime no arranca. Revisa drivers y Visual C++.'}
     $repository='unsloth/Qwen4-35B-A3B-GGUF'
-    $first=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' 'qwen4'
+    # Repairs preserve the installed revision rather than silently following a moving HF branch.
+    $installedRevision=''
+    $configPath=Join-Path $Root 'studio-config.json'
+    if ((Test-Path -LiteralPath $configPath) -and -not $RefreshModel) {
+        try {
+            $old=Get-Content -LiteralPath $configPath -Raw|ConvertFrom-Json
+            $oldShards=@($old.shards)+@($old.projector)
+            if ($old.schema -eq 2 -and $oldShards.Count -eq 3 -and @($oldShards|Where-Object {$_.repo -eq $repository -and $_.revision -match '^[a-f0-9]{40}
+    $second=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf' 'qwen4-shard2' $first.revision
+    $projector=Install-Model $repository 'mmproj-BF16.gguf' 'qwen4-projector' $first.revision
+    $layers=if ($kind -eq 'cuda12') {[math]::Min(6,[math]::Max(1,[math]::Floor($vram/1536)))} else {0}
+    $ctx=if ($ram -ge 60) {32768} else {8192}
+    $cfg=@{schema=2;server=$server.FullName;python=$py;context=$ctx;gpu_layers=$layers;models=@($first);shards=@($first,$second);projector=$projector;ram_gib=$ram;vram_mib=$vram;runtime=$kind;runtime_tag=$tag}
+    Push-Location $Root
+    try {
+        & $py -m pip --isolated check
+        if ($LASTEXITCODE -ne 0) {throw 'Dependencias Python incompatibles.'}
+        & $py -m unittest discover -s tests -v
+        if ($LASTEXITCODE -ne 0) {throw 'Pruebas unitarias fallidas.'}
+    } finally {Pop-Location}
+    $tmp=Join-Path $Root 'studio-config.json.tmp'
+    $cfg|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $tmp -Encoding UTF8
+    Move-Item -LiteralPath $tmp -Destination (Join-Path $Root 'studio-config.json') -Force
+    Write-Host 'Perfil de conversación, documentos y visión instalado. Validación de inferencia al iniciar.'
+} finally {Stop-Transcript}
+}).Count -eq 3) {
+                $revisions=@($oldShards|ForEach-Object {$_.revision}|Sort-Object -Unique)
+                if ($revisions.Count -eq 1) {$installedRevision=$revisions[0]}
+            }
+        } catch {throw 'No se pudo leer la configuración anterior. Conserva una copia y revisa la instalación antes de reparar.'}
+        if ($old.schema -eq 2 -and -not $installedRevision) {throw 'No se pudo determinar una revisión coherente de los pesos. Revisa la configuración; usa -RefreshModel solo si autorizas actualizar el modelo.'}
+    }
+    if ($installedRevision) {Write-Host "Reparación con revisión instalada $installedRevision"}
+    $first=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf' 'qwen4' $installedRevision
     $second=Install-Model $repository 'UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf' 'qwen4-shard2' $first.revision
     $projector=Install-Model $repository 'mmproj-BF16.gguf' 'qwen4-projector' $first.revision
     $layers=if ($kind -eq 'cuda12') {[math]::Min(6,[math]::Max(1,[math]::Floor($vram/1536)))} else {0}

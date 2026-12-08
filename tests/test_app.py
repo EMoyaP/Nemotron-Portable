@@ -16,6 +16,22 @@ class TestLocal(unittest.TestCase):
     def test_traversal(self):
         (app.DATA/'secret.txt').write_text('private')
         with self.assertRaises(ValueError): app.read_project('../secret.txt')
+    def test_sensitive_and_excluded_paths(self):
+        for name in ("credentials.json","password.txt","token.json"):
+            (app.ROOT/name).write_text("private")
+            with self.assertRaises(ValueError):app.read_project(name)
+        (app.ROOT/"node_modules").mkdir()
+        (app.ROOT/"node_modules"/"a.js").write_text("private")
+        with self.assertRaises(ValueError):app.read_project("node_modules/a.js")
+    def test_token_budget(self):
+        def api(path,body,port):
+            return {"prompt":"formatted"} if path=="/apply-template" else {"tokens":[0]*1000}
+        self.assertEqual(app.text_budget([],2048,4096,api,8080),792)
+        with self.assertRaises(ValueError):app.text_budget([],1200,4096,api,8080)
+        with self.assertRaises(ValueError):app.text_budget([],None,4096,api,8080)
+    def test_truncated_action(self):
+        with self.assertRaises(ValueError):app.action_content({"choices":[{"finish_reason":"length","message":{"content":"{}"}}]})
+        self.assertEqual(app.action_content({"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}),"{}")
     def test_hidden(self):
         (app.ROOT/'.env').write_text('secret')
         with self.assertRaises(ValueError): app.read_project('.env')

@@ -2,6 +2,11 @@
 import difflib, hashlib, os, re, secrets, tempfile, threading, time
 from pathlib import Path, PureWindowsPath
 MAX_BYTES=64*1024
+BLOCKED={"node_modules","venv","__pycache__","dist","build","vendor","credentials","secrets"}
+SECRET=re.compile(r"(^|[._-])(secret[s]?|credential[s]?|password[s]?|token[s]?|private[_-]?key|id_rsa|id_ed25519)([._-]|$)",re.I)
+
+def linked(path):
+    return path.is_symlink() or bool(path.exists() and getattr(path.stat(follow_symlinks=False),"st_file_attributes",0)&0x400)
 ALLOWED=set("txt md rst csv tsv json xml yaml yml py pyi js mjs cjs ts tsx jsx html css scss java kt kts c cc cpp cxx h hpp sql sh ps1 ini toml cs fs fsx csproj fsproj sln go mod sum rs swift dart php rb lua r scala vue svelte gradle properties proto graphql gql ex exs zig hs lock".split())
 KNOWN_TEXT_NAMES={"Dockerfile","Makefile","Gemfile","Rakefile","Podfile","Procfile","LICENSE","README"}
 def target(root, relative):
@@ -12,7 +17,7 @@ def target(root, relative):
     parts=relative.split("/")
     if any(not p or p.startswith(".") or p.endswith((" ",".")) or not re.fullmatch(r"[\w .()-]+",p) or PureWindowsPath(p).is_reserved() for p in parts):
         raise ValueError("Ruta no permitida.")
-    if any(p.lower() in ("node_modules","venv","__pycache__") for p in parts):
+    if any(p.lower() in BLOCKED or SECRET.search(p) for p in parts):
         raise ValueError("Carpeta no permitida.")
     if Path(relative).suffix.lower().lstrip(".") not in ALLOWED and Path(relative).name not in KNOWN_TEXT_NAMES:
         raise ValueError("Solo se permiten archivos de texto y código.")
@@ -20,7 +25,7 @@ def target(root, relative):
     p=root
     for part in parts:
         p=p/part
-        if p.is_symlink(): raise ValueError("No se permiten enlaces simbólicos.")
+        if linked(p): raise ValueError("No se permiten enlaces simbólicos ni puntos de reanálisis.")
     if not p.resolve().is_relative_to(root) or p.resolve()!=p:
         raise ValueError("La ruta sale del proyecto o usa un enlace.")
     return p

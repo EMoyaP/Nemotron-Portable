@@ -1,24 +1,38 @@
 """Read Claude Code project metadata. No hooks or scripts are run on import."""
-import json,re
-from pathlib import Path
+import json,re,os
+from pathlib import Path,PureWindowsPath
+from edits import BLOCKED, SECRET, linked
 LIMIT=64*1024
 CONTEXT=42000
 
 def safe(root, rel):
-    if not isinstance(rel,str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+    if not isinstance(rel,str) or not rel or len(rel)>240 or "\\" in rel or ":" in rel or PureWindowsPath(rel).is_absolute() or rel.startswith("/"):
         raise ValueError("Ruta de proyecto no válida.")
+    parts=rel.split("/")
     root=root.resolve()
-    target=(root/rel).resolve()
-    if not target.is_relative_to(root): raise ValueError("Ruta fuera del proyecto.")
-    return target
+    p=root
+    for i,part in enumerate(parts):
+        if (not part or part in {".",".."} or part.endswith((" ",".")) or
+            PureWindowsPath(part).is_reserved() or part.lower() in BLOCKED or SECRET.search(part) or
+            (part.startswith(".") and not (i==0 and part in {".claude",".mcp.json"}))):
+            raise ValueError("Ruta de metadatos no permitida.")
+        p=p/part
+        if linked(p):raise ValueError("No se permiten enlaces ni puntos de reanálisis.")
+    if not p.resolve().is_relative_to(root) or p.resolve()!=p:
+        raise ValueError("Ruta fuera del proyecto o enlace.")
+    return p
 
 def read(root, rel, limit=LIMIT):
     p=safe(root,rel)
     if not p.is_file() or p.stat().st_size>limit: raise ValueError("Archivo inexistente o demasiado grande: "+rel)
-    return p.read_text(encoding="utf-8-sig")
+    with p.open("rb") as stream: raw=stream.read(limit+1)
+    if len(raw)>limit:raise ValueError("Archivo demasiado grande.")
+    return raw.decode("utf-8-sig")
 
 def project(root, rel):
     root=root.resolve()
+    if not isinstance(rel,str) or (rel!="." and ("/" in rel or rel.startswith("."))):
+        raise ValueError("Selecciona un proyecto de primer nivel.")
     p=root if rel=="." else safe(root,rel)
     if not p.is_dir(): raise ValueError("Carpeta de proyecto inexistente.")
     return p
@@ -27,8 +41,11 @@ def projects(root):
     root.mkdir(parents=True,exist_ok=True)
     found=[]
     for rel in ["."]+[p.name for p in sorted(root.iterdir(),key=lambda x:x.name)[:300] if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")]:
-        p=project(root,rel)
-        if any((p/n).exists() for n in ("CLAUDE.md","AGENTS.md",".claude",".mcp.json")): found.append(rel)
+        try:
+            p=project(root,rel)
+            if any(safe(p,n).exists() for n in ("CLAUDE.md","AGENTS.md",".claude",".mcp.json")): found.append(rel)
+        except (OSError,ValueError):
+            continue
     return found
 
 def frontmatter(text):
@@ -45,10 +62,26 @@ def markdown_files(p, folder, pattern="*.md"):
     d=safe(p,folder)
     if not d.is_dir(): return []
     out=[]
-    for f in d.rglob(pattern):
-        if len(out)>=100: break
-        if f.is_file() and not f.is_symlink() and f.resolve().is_relative_to(p.resolve()):
-            out.append(f.relative_to(p).as_posix())
+    scanned=0
+    for current,dirs,names in os.walk(d,followlinks=False):
+        keep=[]
+        for name in sorted(dirs):
+            child=Path(current)/name
+            try:
+                safe(p,child.relative_to(p).as_posix())
+                keep.append(name)
+            except (OSError,ValueError):continue
+        dirs[:]=keep
+        scanned+=len(names)+len(keep)
+        if scanned>1500:raise ValueError("Demasiados metadatos; reduce el alcance.")
+        for name in sorted(names):
+            f=Path(current)/name
+            if not f.match(pattern):continue
+            try:
+                relative=f.relative_to(p).as_posix()
+                if safe(p,relative).is_file():out.append(relative)
+            except (ValueError,OSError):continue
+            if len(out)>=100:return sorted(out)
     return sorted(out)
 
 def config(p):

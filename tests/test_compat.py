@@ -26,6 +26,11 @@ class CompatTest(unittest.TestCase):
     def test_escape(self):
         with self.assertRaises(ValueError):c.project(self.root,"../")
         with self.assertRaises(ValueError):c.context(self.p,".claude/skills/api/SKILL.md",["CLAUDE.md"])
+    def test_metadata_boundary(self):
+        for path in ("../outside.md","C:/outside.md",".claude/skills/api/references/credentials.json",".git/config"):
+            with self.assertRaises(ValueError):c.safe(self.p,path)
+        with self.assertRaises(ValueError):c.project(self.root,"qa/.claude")
+        self.assertTrue(c.safe(self.p,".mcp.json").is_file())
     def test_mcp(self):
         a=Approvals();p=a.prepare(self.p,"qa","list");self.assertEqual(a.approve(p["token"])["tools"][0]["name"],"qa_echo")
         with self.assertRaises(ValueError):a.approve(p["token"])

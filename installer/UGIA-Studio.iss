@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.12.0
+AppVersion=0.12.1
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -53,6 +53,8 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bootstrap.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "diagnose.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "..\AUDIT-0.12.1.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "launch.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "moe-profile.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "parallel-profile.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion

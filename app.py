@@ -6,7 +6,7 @@ from edits import Plans
 import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
-from agent_runtime import Agents, project_list, create_project
+from agent_runtime import Agents, project_list, create_project, read_file, list_files
 import web_knowledge as web
 import build_engine as build
 from agent_team import Teams, free_ram
@@ -58,12 +58,35 @@ def local_api(path, payload=None, port=None):
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=600) as r: return json.load(r)
 
+def text_budget(messages,slot_context,requested,api,port):
+    if type(slot_context) is not int or slot_context<=0:
+        raise ValueError('Local runtime did not report slot context.')
+    prompt=api('/apply-template',{'messages':messages},port=port).get('prompt')
+    if not isinstance(prompt,str):raise ValueError('Invalid local chat template response.')
+    tokens=api('/tokenize',{'content':prompt,'add_special':True},port=port).get('tokens')
+    if not isinstance(tokens,list):raise ValueError('Invalid local tokenizer response.')
+    available=slot_context-len(tokens)-256
+    if available<256:raise ValueError('Not enough context for an agent action; reduce project instructions or restart with a larger context.')
+    return min(requested,available)
+
+def action_content(result):
+    choice=result['choices'][0]
+    if choice.get('finish_reason')=='length':
+        raise ValueError('Local agent output exceeded its token budget; request a smaller action.')
+    content=choice['message']['content']
+    if not isinstance(content,str) or not content.strip():raise ValueError('Local agent returned no action.')
+    return content
+
 def agent_infer(messages):
     with MEMORY.lock:
         models=local_api('/v1/models').get('data',[])
         if not models: raise ValueError('No local model.')
-        result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':messages,'stream':False,'max_tokens':4096,'temperature':0.1,'response_format':{'type':'json_object'}},LLM_PORT)
-        return result['choices'][0]['message']['content']
+        slots=local_api('/slots',port=LLM_PORT)
+        if not isinstance(slots,list):raise ValueError('Local runtime does not expose inference slots.')
+        ctx=next((s.get('n_ctx') for s in slots if isinstance(s,dict) and s.get('id')==0),None)
+        budget=text_budget(messages,ctx,4096,local_api,LLM_PORT)
+        result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':messages,'id_slot':0,'cache_prompt':False,'stream':False,'max_tokens':budget,'temperature':0.1,'response_format':{'type':'json_object'}},LLM_PORT)
+        return action_content(result)
 
 def team_round(team):
     # Exclusive engine lease for one round, so ordinary chat and agent
@@ -81,15 +104,12 @@ def team_round(team):
         if MEMORY.enabled:MEMORY.erase(local_api,LLM_PORT)
         def invoke(messages,slot):
             # Template/tokenizer preflight against actual runtime context.
-            prompt=local_api('/apply-template',{'messages':messages},port=LLM_PORT)['prompt']
-            tokens=local_api('/tokenize',{'content':prompt,'add_special':True},port=LLM_PORT)['tokens']
-            remaining=ids[slot]-len(tokens)-256
-            if remaining<256:raise ValueError('Specialist context exceeds slot capacity.')
+            budget=text_budget(messages,ids[slot],2048,local_api,LLM_PORT)
             result=local_api('/v1/chat/completions',{
                 'model':models[0]['id'],'messages':messages,'id_slot':slot,
                 'cache_prompt':False,'stream':False,'temperature':0.1,
-                'max_tokens':min(2048,remaining),'response_format':{'type':'json_object'}},port=LLM_PORT)
-            return result['choices'][0]['message']['content'],result.get('usage',{})
+                'max_tokens':budget,'response_format':{'type':'json_object'}},port=LLM_PORT)
+            return action_content(result),result.get('usage',{})
         try:return team.round(invoke,configured,free_ram())
         finally:
             # Drop active slot state, not persisted chat snapshots. The same
@@ -100,13 +120,7 @@ def team_round(team):
             MEMORY.active=None
 
 def read_project(relative):
-    if not isinstance(relative,str) or not relative or Path(relative).is_absolute(): raise ValueError('Ruta relativa necesaria.')
-    root=ROOT.resolve()
-    p=(root/relative).resolve()
-    if not p.is_relative_to(root) or not p.is_file(): raise ValueError('Archivo no permitido o inexistente.')
-    if any(x.startswith('.') for x in (*Path(relative).parts,*p.relative_to(root).parts)): raise ValueError('Archivos ocultos no permitidos.')
-    if p.stat().st_size>100_000: raise ValueError('Archivo demasiado grande (máximo 100 KB).')
-    return p.read_text(encoding='utf-8')
+    return read_file(ROOT.resolve(),relative)
 
 class Handler(BaseHTTPRequestHandler):
     def respond(self,status,payload):
@@ -144,15 +158,9 @@ class Handler(BaseHTTPRequestHandler):
             try:return self.respond(200,compat.projects(ROOT))
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
         if path=='/api/projects':
-            ROOT.mkdir(parents=True,exist_ok=True); files=[]
-            for current, dirs, names in os.walk(ROOT,followlinks=False):
-                dirs[:]=[d for d in dirs if not d.startswith('.') and d not in ('node_modules','venv','__pycache__')]
-                for name in names:
-                    p=Path(current)/name
-                    if not name.startswith('.') and not p.is_symlink(): files.append(p.relative_to(ROOT).as_posix())
-                    if len(files)>=500: break
-                if len(files)>=500: break
-            return self.respond(200,files)
+            ROOT.mkdir(parents=True,exist_ok=True)
+            try:return self.respond(200,list(list_files(ROOT))[:500])
+            except (OSError,ValueError):return self.respond(400,{'error':'No se pudo leer el proyecto de forma segura.'})
         return self.respond(404,{'error':'No encontrado'})
     def do_POST(self):
         # Serialize history updates and slot operations, including deletion.

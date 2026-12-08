@@ -18,7 +18,7 @@ Target: Lenovo Windows, 64 GB RAM / 8 GB VRAM. Reserve up to 200 GB SSD for futu
 
 - Local web chat, SQLite conversation history, Chat/Code/Work prompt modes and optional project text reading.
 - Loopback-only backend, no external inference APIs or runtime telemetry in this code.
-- No autonomous terminal execution. Assisted single-file edits are available below; image understanding is supported through a separate local model. Image generation, voice, video and advanced resource management are pending.
+- No unrestricted terminal execution. Reviewed file edits, bounded agents and optional isolated build/test profiles are available; the default Qwen4 profile uses the same server for text and vision. Image generation, voice and video remain pending.
 - Existing NEMOTRON_* environment variables retained for compatibility: NEMOTRON_PORT, NEMOTRON_LLM_PORT, NEMOTRON_MODEL, NEMOTRON_DATA, NEMOTRON_PROJECTS.
 - Run tests: `python -m unittest discover -s tests -v`.
 
@@ -37,11 +37,11 @@ Desde el código descargado, doble clic en `INSTALAR-UGIA-STUDIO.cmd` con Intern
 
 Para iniciar sin red, doble clic en `INICIAR-UGIA-STUDIO-WINDOWS.cmd`. Se inicia un único servidor de conversación y visión (alias qwen4-local, puerto 8080), contexto de 32768 con 60 GiB RAM o más, 8192 en otros equipos compatibles, capas GPU conservadoras y Flash Attention automático; pulsa Intro en la consola para cerrar. El instalador conserva modelos y datos en la carpeta elegida. No borra datos al desinstalar. No se incluyen modelos en Git.
 
-Para compilar el instalador gráfico `UGIA-Studio-Setup.exe`, abrir `installer/UGIA-Studio.iss` con Inno Setup 6.4+ en Windows y compilar. El EXE todavía no está construido ni firmado; los scripts se han publicado pero no probado en Windows. El perfil actual no instala todavía ComfyUI/FLUX, vídeo, voz ni agentes. El objetivo completo sigue en ROADMAP.md.
+Para compilar el instalador gráfico `UGIA-Studio-Setup.exe`, abrir `installer/UGIA-Studio.iss` con Inno Setup 6.4+ en Windows y compilar. GitHub Actions compila un EXE sin firma como artefacto cuando supera CI; no equivale a probar una instalación con modelos reales. El perfil instala el código de los agentes, no ComfyUI/FLUX, vídeo ni voz. El objetivo completo sigue en ROADMAP.md.
 
 ## Edición asistida
 
-Selecciona un archivo del proyecto y describe el cambio, o deja la selección vacía para proponer uno nuevo. Pulsa **Preparar cambio de archivo**. El modelo propone un único archivo UTF-8 de hasta 64 KiB. La interfaz muestra el diff y el contenido final. Solo **Aplicar cambio** escribe el archivo; el token es de un solo uso, expira a los diez minutos y se invalida si el archivo ha cambiado. Se bloquean rutas externas, ocultas, enlaces y extensiones no admitidas. No hay ejecución de código ni sandbox de procesos; no uses proyectos que otras aplicaciones estén modificando concurrentemente. Terminal, subagentes, MCP y ejecución autónoma siguen pendientes.
+Selecciona un archivo del proyecto y describe el cambio, o deja la selección vacía para proponer uno nuevo. Pulsa **Preparar cambio de archivo**. El modelo propone un único archivo UTF-8 de hasta 64 KiB. La interfaz muestra el diff y el contenido final. Solo **Aplicar cambio** escribe el archivo; el token es de un solo uso, expira a los diez minutos y se invalida si el archivo ha cambiado. Se bloquean rutas externas, ocultas, enlaces y extensiones no admitidas. No se ejecuta código en esta herramienta de edición; no uses proyectos que otras aplicaciones estén modificando concurrentemente. Las herramientas agénticas, MCP y compilación aislada se describen en sus propias secciones.
 
 ## Migración Qwen4 (0.3.0)
 
@@ -82,3 +82,7 @@ New empty-project creation, 12/24/48-step budget, expanded text-language support
 ## Reviewed Experience Engine · 0.12.0
 
 Opt-in project-scoped local lessons, optional explicitly shared generic lessons, bounded retrieval and human feedback-based ranking. See [EXPERIENCE-ENGINE.md](EXPERIENCE-ENGINE.md). No training, automatic memory extraction or permission changes.
+
+## Maintenance audit · 0.12.1
+
+Shared generic project path restrictions, metadata link/reparse rejection, real tokenizer preflight for agent actions, pinned PDF dependency in CI, revision-preserving repair and local diagnostics. See [AUDIT-0.12.1.md](AUDIT-0.12.1.md). Run `powershell -NoProfile -File .\installer\diagnose.ps1` (optional `-CheckHashes`). To update source only, stop Studio, back up `data/` and `studio-config.json`, replace application files from the same branch without removing `data/`, `models/`, `runtime/` or `downloads/`, and run diagnostics. No new model required. Installer repair needs Internet; only use `-RefreshModel` when intentionally changing the installed revision.

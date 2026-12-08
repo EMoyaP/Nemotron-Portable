@@ -27,6 +27,9 @@ class EditTests(unittest.TestCase):
     def test_invalid_paths(self):
         for p in ("../a.txt","/a.txt","C:/a.txt",".git/a.txt","a.exe","dir/CON.txt","a.txt:secret"):
             with self.assertRaises(ValueError):self.plans.propose(self.root,p,"test")
+    def test_sensitive_write_denied(self):
+        for path in ("credentials.json","password.txt","node_modules/a.js","secrets/key.txt","dist/generated.js"):
+            with self.assertRaises(ValueError):self.plans.propose(self.root,path,"private")
     def test_cancel(self):
         plan=self.plans.propose(self.root,"a.txt","new")
         self.plans.cancel(plan["token"])

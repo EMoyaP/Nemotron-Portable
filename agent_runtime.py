@@ -7,7 +7,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
-from edits import Plans, target, snapshot
+from edits import Plans, target, snapshot, SECRET, BLOCKED
 from mcp_compat import Approvals
 import claude_compat as compat
 import execution_engine as execution
@@ -24,8 +24,6 @@ MAX_FILE = 64 * 1024
 MAX_SCAN = 1500
 TTL = 3600
 FINAL = {"finished", "cancelled", "limit", "failed"}
-BLOCKED = {"node_modules", "venv", "__pycache__", "dist", "build", "vendor", "credentials", "secrets"}
-SECRET = re.compile(r"(^|[._-])(secret[s]?|credential[s]?|password[s]?|token[s]?|private[_-]?key|id_rsa|id_ed25519)([._-]|$)", re.I)
 TOOLS = {
     "plan": {"steps"},
     "list": set(),

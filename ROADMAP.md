@@ -92,3 +92,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.5 Windows CI 48162728995 passed. 0.22.6 implements native App Server stdio acceptance client, default handshake/ephemeral thread and optional fixed text turn. Actual Codex/Qwen4 compatibility, sandbox and process lifecycle acceptance required before terminal or production upstream engine. No new model.
+
+
+0.22.6 Windows CI 48163624262 passed. 0.22.7 moves beyond mocked RPC by adding official release native executable CI against synthetic Responses in network-disabled Linux container. Verify result and fix release-specific compatibility before more adapters. Actual Qwen4, Windows sandbox and target acceptance still pending. No new model or terminal release.

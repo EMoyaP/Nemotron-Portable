@@ -197,3 +197,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.22.6 — native Codex App Server experiment
 0.22.5 Windows CI passed. Operator-only source-checkout probe for upstream App Server initialization, verified local provider, ephemeral thread and optional fixed text turn. No production terminal or agent switch. See CODEX-APPSERVER.md. New CI pending.
+
+
+## 0.22.7 — native Codex executable CI
+0.22.6 Windows CI passed. New separate Linux container workflow uses pinned official Codex 0.169.0 executable and fixed synthetic loopback Responses fixture. Actual native CI pending; no Qwen4/Windows proof, no bundled Codex. See CODEX-NATIVE-CI.md.

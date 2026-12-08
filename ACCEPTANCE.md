@@ -66,3 +66,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.5 Windows CI 48162728995 passed. 0.22.6 adds nine simulated App Server RPC regression tests. No real native executable, target inference or OS sandbox certification; production switch remains blocked. New CI pending.
+
+
+0.22.6 Windows CI 48163624262 passed. 0.22.7 adds native Codex release interoperability CI and three fixture unit tests. Distinguish genuine executable from synthetic provider and actual target model; no security certification. New CI pending.

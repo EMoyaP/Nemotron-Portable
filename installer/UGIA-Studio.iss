@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.22.6
+AppVersion=0.22.7
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -31,6 +31,7 @@ Source: "..\codex_responses_probe.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\codex_responses_cli.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CODEX-RESPONSES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CODEX-APPSERVER.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\CODEX-NATIVE-CI.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\chat_store.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "pick-workspace.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\WORKSPACE.md"; DestDir: "{app}"; Flags: ignoreversion

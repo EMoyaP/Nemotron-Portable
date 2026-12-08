@@ -25,3 +25,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.22.6: native App Server stdio acceptance client using pinned RPC contract, private configuration, fixed local Responses provider and ephemeral read-only thread. Optional synthetic text turn in independently isolated disposable host only. No upstream source copied, no production engine switch. See CODEX-APPSERVER.md. Reuse-first rule retained.
+
+
+0.22.7 selects official release rust-v0.169.0 for real-executable CI (not the previously inspected main commit). Pin public archive SHA-256 and exercise the upstream App Server in isolated Linux with synthetic Responses. Native CI and target acceptance pending. See CODEX-NATIVE-CI.md.

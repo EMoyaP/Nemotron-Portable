@@ -45,3 +45,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.21.2 Windows CI 48145130441 passed. 0.21.3 adds stable-boundary writer recovery regression fixtures using real Git and scripted inference; actual crash/power-loss testing, exact model-context recovery and target acceptance remain open. No stable certification.
+
+
+0.21.3 Windows CI 48155802120 passed. 0.22.0 adds external workspace direct-agent filesystem tests with mocked native folder selection. Actual interactive Windows picker, direct Qwen4 coding on Lenovo and workspace security acceptance still required. Git delivery/reversal remains deferred.

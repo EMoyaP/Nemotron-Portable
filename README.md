@@ -165,3 +165,8 @@ Operator-only CLI creates detached Git worktrees at an exact base, inspects isol
 ## 0.21.3 — writer recovery
 
 0.21.2 Windows CI verified successful. Opt-in SQLite stable-boundary writer checkpoints, explicit recovery with content checks, invalidated approvals, interrupted-operation blocking and separate checkpoint deletion. Not exact inference-context resume; no automatic recovery of ambiguous edits. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). CI pending.
+
+
+## 0.22.0 — direct local workspaces
+
+Native Windows folder selection and session-authorized external project IDs, direct agent editing without Git, scoped file attachments and edit review. See [WORKSPACE.md](WORKSPACE.md). No unrestricted host shell or persistent recents yet. CI pending.

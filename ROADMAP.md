@@ -71,3 +71,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.21.2 Windows CI 48145130441 passed. 0.21.3 adds opt-in persistent writer boundaries with durable in-flight markers, revision checks, explicit recovery of unchanged worktrees, no restored approvals, and checkpoint deletion. Actual process interruption/target acceptance pending; exact model-context resume, final publication/reversal, semantic conflicts and security gates remain open. No model change.
+
+
+Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git delivery not committed. 0.22.0 prioritizes native local workspace selection and direct coding without Git. Worktrees remain optional. Next persistent recent workspace identity with explicit authorization, workspace-scoped chat history, reviewed terminal/host execution policy, interactive Windows acceptance; then safe Git delivery/reversal and other original gates. No model or hardware change.

@@ -114,3 +114,7 @@ Explicit local event intake, deduplication, persistent work states and read-only
 ## 0.18 — speculative decoding experiments
 
 Explicit text-only single-slot profiles for NgramSimple/NgramMapK and conditional MTP; bounded GGUF header preflight, baseline comparison and calibration metadata. See [SPECULATIVE.md](SPECULATIVE.md). Off by default; no real hardware speedup or MTP compatibility claim.
+
+## 0.19 — measured strategy learning
+
+Opt-in local feedback from completed teams, matched tasks, quality-aware empirical recommendations and deletion. See [LEARNING-ENGINE.md](LEARNING-ENGINE.md). No training or automatic changes.

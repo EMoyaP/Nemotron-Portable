@@ -18,6 +18,7 @@ from experience_engine import Experiences
 from document_memory import Documents, fingerprint
 from skill_engine import SkillReviews, preview as skill_preview
 from work_engine import WorkQueue, team_objective
+from learning_engine import Learning
 from agent_runtime import FINAL, select_project
 import execution_engine as execution
 from contextlib import contextmanager
@@ -43,6 +44,7 @@ DOCUMENTS=Documents(DATA/'agent-documents.sqlite3')
 SKILLS=SkillReviews(DATA/'agent-skill-reviews.sqlite3')
 WORK=WorkQueue(DATA/'agent-work.sqlite3')
 WORK_LOCK=threading.RLock()
+LEARNING=Learning(DATA/'agent-learning.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 AGENT_CACHE=bool(API_KEY) and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
@@ -305,6 +307,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200,CHECKPOINTS.get(x.get('id')))
             if path=='/api/checkpoint/delete':
                 return self.respond(200,CHECKPOINTS.delete(x.get('id')))
+            if path in ('/api/learning/recommend','/api/learning/clear'):
+                project=select_project(ROOT,x.get('project'))
+                if path=='/api/learning/recommend':
+                    return self.respond(200,LEARNING.recommend(project,calibration.profile(),x.get('kind')))
+                if x.get('consent') is not True:raise ValueError('Explicit deletion consent required.')
+                return self.respond(200,LEARNING.clear(project))
+            if path=='/api/learning/record':
+                if x.get('consent') is not True:raise ValueError('Explicit strategy feedback consent required.')
+                team=TEAMS.get(x.get('id'))
+                with team.lock:
+                    return self.respond(200,LEARNING.record(team,calibration.profile(),x.get('kind'),x.get('revision'),x.get('accepted')))
             if path=='/api/team/start':
                 return self.respond(201,TEAMS.start(ROOT,x.get('project'),x.get('objective'),x.get('count',3),x.get('mode','auto'),x.get('skill',''),x.get('references')))
             if path in ('/api/team/round','/api/team/status','/api/team/cancel'):

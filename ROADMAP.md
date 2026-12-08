@@ -42,3 +42,5 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 0.17 foundation: operator-reviewed local event queue with deduplication, single running work item, read-only team execution and explicit interruption recovery. Remote authenticated ingestion, isolated write worktrees and PR publication remain pending. Next: safe measured speculative decoding and MTP feasibility.
 
 0.18 foundation: isolated experimental speculative modes, GGUF MTP candidate inspection and comparable calibration profiles. No automatic activation, no actual hardware MTP validation. Next: measured feedback policy and representative acceptance suite; multimodal generation requires separate approved runtime/model.
+
+0.19: local reviewed empirical strategy recommendation using matched tasks, measured round times and smoothed quality feedback. No autonomous weight training. Next: acceptance candidate and reproducible comparable evaluations; 1.0 release gated by real hardware, external integration and security acceptance.

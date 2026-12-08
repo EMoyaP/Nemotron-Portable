@@ -65,3 +65,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.21.0 Windows CI 48143553260 passed. 0.21.1 adds isolated writer teams using explicit disjoint file assignments, per-edit approval, source/worktree checks, shared adaptive inference and same-path review. No automatic merge or test execution within writer mode; real Qwen4 concurrent acceptance pending. Next: reviewed integration, conflict/recovery gates and target benchmarks. Original model and release gates unchanged.
+
+
+0.21.1 Windows CI 48144524181 passed. 0.21.2 adds reviewed combined integration candidate, exact content/hash checks, conservative conflict rejection, and separately approved fixed offline build/test delegation. CLI only; actual candidate Docker and Qwen4 acceptance pending. Next persistent recovery, safe final integration/reversal, semantic conflict handling and target benchmarks. Original release gates unchanged.

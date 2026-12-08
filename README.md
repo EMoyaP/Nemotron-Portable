@@ -155,3 +155,8 @@ Operator-only CLI creates detached Git worktrees at an exact base, inspects isol
 ## 0.21.1 — isolated writing teams
 
 0.21.0 Windows CI verified successful. Explicit operator task/file assignments, independent detached worktrees, per-edit approval, shared adaptive inference slots, same-path conflict review, CLI/API. No automatic merge, test execution in writer mode or persistent agent resume. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). New CI and Qwen4 validation pending.
+
+
+## 0.21.2 — reviewed integration candidates
+
+0.21.1 Windows CI verified successful. New CLI previews and hashes disjoint reviewed writer changes, stages a separate detached integration candidate, and offers explicitly approved fixed offline build/test validation. Original source unchanged; no automatic merge, publishing or exact recovery. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). New CI pending.

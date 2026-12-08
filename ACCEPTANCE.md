@@ -39,3 +39,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.21.0 Windows CI 48143553260 passed. 0.21.1 implements isolated worktree writer teams with scripted-inference real Git regression fixtures. CI pending. This is not yet a complete concurrent write/integration acceptance or target model benchmark; review integration, recovery, actual Qwen4 inference and security gates remain open.
+
+
+0.21.1 Windows CI 48144524181 passed. 0.21.2 adds real Git integration candidate fixtures and mocked build delegation; actual integrated-candidate Docker, target Qwen4, safe source publication/reversal and exact recovery gates remain open. No stable certification.

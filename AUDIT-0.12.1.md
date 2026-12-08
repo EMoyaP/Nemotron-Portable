@@ -35,3 +35,5 @@ No certification of functional parity with Claude Code/Codex. No local machine a
 ## CI follow-up
 
 Initial 0.12.1 run 48107099074: 96/98 unit tests passed; two Windows metadata tests failed because bounded binary reads no longer normalized CRLF. Restored universal newline normalization after bounded UTF-8 decoding and added explicit CRLF regression coverage. New pipeline required before claiming validation.
+
+Second pipeline 48107520326 passed Python/JS but failed bootstrap PowerShell parsing. 0.12.2 reconstructs bootstrap from 0.12.0 and applies revision-preserving repair with literal replacements. See PERFORMANCE.md. Validation pending.

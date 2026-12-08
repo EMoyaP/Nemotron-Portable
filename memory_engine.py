@@ -26,6 +26,7 @@ class MemoryEngine:
         self.interval = interval
         self.lock = threading.RLock()
         self.active = None
+        self.agent_owner = None
         self.stats = dict(restores=0, saves=0, failures=0, cached_tokens=0)
         if self.enabled:
             try:
@@ -71,11 +72,40 @@ class MemoryEngine:
 
     def erase(self, api, port):
         self.active = None
+        self.agent_owner = None
         try:
             self.action(api, port, "erase")
+            return True
         except Exception:
             self.stats["failures"] += 1
             LOG.warning("KV slot erase unavailable")
+            return False
+
+    def complete_agent(self, api, payload, port, run_id):
+        """Volatile prefix reuse within a single run, never saved to SSD."""
+        with self.lock:
+            owner = (run_id, port)
+            allowed = True
+            if self.agent_owner != owner:
+                prior_port = self.agent_owner[1] if self.agent_owner else port
+                allowed = self.erase(api, prior_port)
+                if prior_port != port:
+                    allowed = self.erase(api, port) and allowed
+            try:
+                result = api("/v1/chat/completions",
+                             dict(payload, id_slot=0, cache_prompt=allowed), port=port)
+                self.agent_owner = owner if allowed else None
+                if not allowed:
+                    self.erase(api, port)
+                return result
+            except Exception:
+                self.erase(api, port)
+                raise
+
+    def release_agent(self, api, port, run_id):
+        with self.lock:
+            if self.agent_owner == (run_id, port):
+                self.erase(api, port)
 
     def delete(self, chat, api, port):
         with self.lock:
@@ -124,6 +154,9 @@ class MemoryEngine:
 
     def complete(self, api, payload, port, chat=None, disk_allowed=False):
         with self.lock:
+            if self.agent_owner is not None:
+                if not self.erase(api, self.agent_owner[1]):
+                    return api("/v1/chat/completions", dict(payload,cache_prompt=False), port=port)
             if not self.enabled:
                 return api("/v1/chat/completions", payload, port=port)
             request = dict(payload, id_slot=0, cache_prompt=bool(disk_allowed and chat))

@@ -86,3 +86,7 @@ Opt-in project-scoped local lessons, optional explicitly shared generic lessons,
 ## Maintenance audit · 0.12.1
 
 Shared generic project path restrictions, metadata link/reparse rejection, real tokenizer preflight for agent actions, pinned PDF dependency in CI, revision-preserving repair and local diagnostics. See [AUDIT-0.12.1.md](AUDIT-0.12.1.md). Run `powershell -NoProfile -File .\installer\diagnose.ps1` (optional `-CheckHashes`). To update source only, stop Studio, back up `data/` and `studio-config.json`, replace application files from the same branch without removing `data/`, `models/`, `runtime/` or `downloads/`, and run diagnostics. No new model required. Installer repair needs Internet; only use `-RefreshModel` when intentionally changing the installed revision.
+
+## Performance maintenance · 0.12.2
+
+Volatile single-agent KV prefix reuse, native inference metrics and optional CPU/batch controls; bootstrap repair fix. See [PERFORMANCE.md](PERFORMANCE.md). No claimed hardware speedup until measured.

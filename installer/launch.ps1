@@ -1,4 +1,4 @@
-param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0)
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
@@ -30,6 +30,15 @@ $processes=@()
 $env:UGIA_LLM_API_KEY=[Guid]::NewGuid().ToString('N')+[Guid]::NewGuid().ToString('N')
 $env:LLAMA_API_KEY=$env:UGIA_LLM_API_KEY
 $env:UGIA_KV_DISK='0'; $env:UGIA_KV_FINGERPRINT=''
+$env:UGIA_AGENT_CACHE=if ($NoAgentCache) {'0'} else {'1'}
+$perfArgs=''
+if ($Threads -gt 0) {$perfArgs+=" --threads $Threads"}
+if ($BatchThreads -gt 0) {$perfArgs+=" --threads-batch $BatchThreads"}
+if ($BatchSize -gt 0) {$perfArgs+=" --batch-size $BatchSize"}
+if ($MicroBatchSize -gt 0) {$perfArgs+=" --ubatch-size $MicroBatchSize"}
+$effectiveBatch=if ($BatchSize -gt 0) {$BatchSize} else {2048}
+$effectiveMicro=if ($MicroBatchSize -gt 0) {$MicroBatchSize} else {512}
+if ($effectiveMicro -gt $effectiveBatch) {throw 'MicroBatchSize cannot exceed BatchSize.'}
 $cacheType=if ($KvQ8) {'q8_0'} else {'f16'}
 $slotArgs=''; $baseFingerprint=''
 if (-not $NoDiskCache) {
@@ -72,7 +81,7 @@ try {
         $env:UGIA_KV_FINGERPRINT=if ($effectiveSlotArgs) {$baseFingerprint+'|'+$chosen.Args} else {''}
         $perSlot=[int][math]::Floor($ctx/$count)
         $parallelArgs=if ($count -gt 1) {" --cont-batching --kv-unified-per-slot $perSlot"} else {''}
-        $arguments="-m ""$gguf"" --mmproj ""$proj"" --host 127.0.0.1 --port 8080 -c $ctx --no-mmproj-offload --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args
+        $arguments="-m ""$gguf"" --mmproj ""$proj"" --host 127.0.0.1 --port 8080 -c $ctx --no-mmproj-offload --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args+$perfArgs
         $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} else {''}
         if ($count -gt 1) {$suffix+='-parallel'}
         Write-Host "Qwen4: perfil $($chosen.Name), contexto total $ctx, slots $count, contexto por slot solicitado $perSlot, capas GPU $($chosen.Layers), cache expertos $($chosen.CacheMiB) MiB (solicitada)."

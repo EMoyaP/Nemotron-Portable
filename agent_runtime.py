@@ -170,21 +170,23 @@ class AgentRun:
                 "experiences":self.experiences[:]}
     def prompt(self):
         fixed = {"objective":self.objective,"instructions":self.instructions,
-                 "plan":self.plan,"step":self.steps,"remaining":self.limit-self.steps+1,
+                 "plan":self.plan,
                  "servers":list(compat.config(self.project))[:30],
                  "active_skill":self.dynamic_skill,
                  "scoped_instructions":[v for v in list(self.scopes.values())[-1:]],
                  "test_available":bool(execution.configured_image()),
-                 "web_configured":web.enabled(),"web_requests_remaining":max(0,4-self.web_calls),
+                 "web_configured":web.enabled(),
                  "configured_build_profiles":build.configured()}
-        base = json.dumps(fixed, ensure_ascii=False)
+        dynamic={"step":self.steps,"remaining":self.limit-self.steps+1,
+                 "web_requests_remaining":max(0,4-self.web_calls)}
+        base = json.dumps(dict(fixed,**dynamic), ensure_ascii=False)
         if len(base) > MAX_CHARS-1000:
             raise ValueError("Project instructions exceed agent context budget.")
         # Lessons are optional; preserve room for actual tool evidence.
         for lesson in self.experiences:
             candidate=dict(fixed, historical_lessons=fixed.get("historical_lessons",[])+[lesson])
-            if len(json.dumps(candidate,ensure_ascii=False))<=MAX_CHARS-4000:fixed=candidate
-        base=json.dumps(fixed,ensure_ascii=False)
+            if len(json.dumps(dict(candidate,**dynamic),ensure_ascii=False))<=MAX_CHARS-4000:fixed=candidate
+        base=json.dumps(dict(fixed,**dynamic),ensure_ascii=False)
         # Keep recent full observations, mark omissions; user audit retains all action metadata.
         selected = []
         used = len(base)
@@ -196,6 +198,7 @@ class AgentRun:
             used += size
         fixed["recent_observations"] = selected
         fixed["older_observations_omitted"] = len(self.observations)-len(selected)
+        fixed.update(dynamic)
         return [{"role":"system","content":SYSTEM},{"role":"user","content":json.dumps(fixed,ensure_ascii=False)}]
     def pause(self, kind, review, detail):
         public = {k:v for k,v in review.items() if k != "token"}

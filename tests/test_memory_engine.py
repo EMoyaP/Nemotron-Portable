@@ -98,6 +98,33 @@ class MemoryTest(unittest.TestCase):
         self.complete(engine)
         self.assertEqual([p for p,d in self.calls],["/v1/chat/completions"])
 
+    def test_agent_cache_run_affinity(self):
+        self.engine.complete_agent(self.api,{},8080,"run-a")
+        self.calls.clear()
+        self.engine.complete_agent(self.api,{},8080,"run-a")
+        self.assertEqual(len(self.calls),1)
+        self.assertTrue(self.calls[0][1]["cache_prompt"])
+        self.engine.complete_agent(self.api,{},8080,"run-b")
+        self.assertEqual(self.calls[1][0],"/slots/0?action=erase")
+        self.engine.release_agent(self.api,8080,"run-a")
+        self.assertEqual(self.engine.agent_owner,("run-b",8080))
+        self.engine.release_agent(self.api,8080,"run-b")
+        self.assertIsNone(self.engine.agent_owner)
+        self.assertEqual(list(self.folder.iterdir()),[])
+    def test_agent_to_chat(self):
+        self.engine.complete_agent(self.api,{},8080,"run-a")
+        self.calls.clear()
+        self.complete()
+        self.assertEqual(self.calls[0][0],"/slots/0?action=erase")
+        self.assertIsNone(self.engine.agent_owner)
+        self.assertTrue(self.engine.snapshot(self.chat).exists())
+    def test_agent_erase_failure_disables_reuse(self):
+        def api(path,data,port=None):
+            if "action=erase" in path:raise OSError("test")
+            return self.api(path,data,port)
+        self.engine.complete_agent(api,{},8080,"run-a")
+        self.assertFalse(self.calls[0][1]["cache_prompt"])
+        self.assertIsNone(self.engine.agent_owner)
     def test_chat_switch(self):
         self.complete()
         self.complete(chat=str(uuid.uuid4()))

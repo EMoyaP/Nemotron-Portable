@@ -1,11 +1,12 @@
 """Local-only prototype. Python 3.10+; no third-party dependencies."""
-import json, os, sqlite3, urllib.request, urllib.error, uuid
+import json, os, sqlite3, urllib.request, urllib.error, uuid, time
 from pathlib import Path
 from attachments import prepare, MAX_FILE, MAX_FILES
 from edits import Plans
 import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
+from performance_engine import Performance
 from agent_runtime import Agents, project_list, create_project, read_file, list_files
 import web_knowledge as web
 import build_engine as build
@@ -35,6 +36,8 @@ CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
 EXPERIENCES=Experiences(DATA/'agent-experiences.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
+AGENT_CACHE=bool(API_KEY) and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
+PERFORMANCE=Performance()
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
 
 @contextmanager
@@ -77,15 +80,22 @@ def action_content(result):
     if not isinstance(content,str) or not content.strip():raise ValueError('Local agent returned no action.')
     return content
 
-def agent_infer(messages):
+def agent_infer(messages,run_id=None):
     with MEMORY.lock:
+        start=time.monotonic()
         models=local_api('/v1/models').get('data',[])
         if not models: raise ValueError('No local model.')
         slots=local_api('/slots',port=LLM_PORT)
         if not isinstance(slots,list):raise ValueError('Local runtime does not expose inference slots.')
         ctx=next((s.get('n_ctx') for s in slots if isinstance(s,dict) and s.get('id')==0),None)
         budget=text_budget(messages,ctx,4096,local_api,LLM_PORT)
-        result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':messages,'id_slot':0,'cache_prompt':False,'stream':False,'max_tokens':budget,'temperature':0.1,'response_format':{'type':'json_object'}},LLM_PORT)
+        preflight=time.monotonic()-start
+        payload={'model':models[0]['id'],'messages':messages,'id_slot':0,'cache_prompt':False,'stream':False,'max_tokens':budget,'temperature':0.1,'timings_per_token':True,'response_format':{'type':'json_object'}}
+        if AGENT_CACHE and run_id:
+            result=MEMORY.complete_agent(local_api,payload,LLM_PORT,run_id)
+        else:
+            result=MEMORY.complete(local_api,payload,LLM_PORT)
+        PERFORMANCE.record('agent',result,time.monotonic()-start,preflight)
         return action_content(result)
 
 def team_round(team):
@@ -101,14 +111,17 @@ def team_round(team):
             raise ValueError('Insufficient context per local slot (8192 minimum).')
         models=local_api('/v1/models',port=LLM_PORT).get('data',[])
         if not models:raise ValueError('No local model.')
-        if MEMORY.enabled:MEMORY.erase(local_api,LLM_PORT)
+        if MEMORY.enabled or MEMORY.agent_owner is not None:MEMORY.erase(local_api,LLM_PORT)
         def invoke(messages,slot):
             # Template/tokenizer preflight against actual runtime context.
+            start=time.monotonic()
             budget=text_budget(messages,ids[slot],2048,local_api,LLM_PORT)
+            preflight=time.monotonic()-start
             result=local_api('/v1/chat/completions',{
                 'model':models[0]['id'],'messages':messages,'id_slot':slot,
                 'cache_prompt':False,'stream':False,'temperature':0.1,
-                'max_tokens':budget,'response_format':{'type':'json_object'}},port=LLM_PORT)
+                'max_tokens':budget,'timings_per_token':True,'response_format':{'type':'json_object'}},port=LLM_PORT)
+            PERFORMANCE.record('team',result,time.monotonic()-start,preflight)
             return action_content(result),result.get('usage',{})
         try:return team.round(invoke,configured,free_ram())
         finally:
@@ -118,6 +131,7 @@ def team_round(team):
                 try:local_api('/slots/'+str(slot)+'?action=erase',{},port=LLM_PORT)
                 except Exception:pass
             MEMORY.active=None
+            MEMORY.agent_owner=None
 
 def read_project(relative):
     return read_file(ROOT.resolve(),relative)
@@ -132,6 +146,8 @@ class Handler(BaseHTTPRequestHandler):
         path=urlparse(self.path).path
         if path=='/':
             b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
+        if path=='/api/performance':
+            return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS})
         if path=='/api/status':
             try: models=local_api('/v1/models').get('data',[]); available=bool(models)
             except Exception: models=[]; available=False
@@ -228,11 +244,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12),EXPERIENCES,x.get('use_experiences',False),x.get('shared_experiences',False)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):
                 run=AGENTS.get(x.get('id'))
-                if path=='/api/agent/step': result=run.step(agent_infer)
+                if path=='/api/agent/step': result=run.step(lambda messages:agent_infer(messages,run.id))
                 elif path=='/api/agent/decide': result=run.decide(x.get('decision'),x.get('allow'))
                 elif path=='/api/agent/cancel': result=run.cancel()
                 else:
                     with run.lock: result=run.view()
+                if result.get('state') in FINAL:MEMORY.release_agent(local_api,LLM_PORT,run.id)
                 return self.respond(200,result)
             if path=='/api/claude/inspect':
                 return self.respond(200,compat.inventory(compat.project(ROOT,x.get('project'))))

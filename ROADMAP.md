@@ -28,3 +28,5 @@ Phase 0.11 (reordered to prioritize application construction): first Universal B
 Phase 0.12: reviewed episodic memory with project isolation, explicit shared scope, lexical retrieval and feedback-based ranking. Pending exact resume, automatic evidence-backed lesson candidates with review, team memory, isolated worktrees, remote MCP, real model benchmarks and advanced inference tuning.
 
 Maintenance 0.12.1: reconcile generic file and metadata access, actual agent token limits, CI with locked PDF package, local offline diagnostics and preserve GGUF revision on normal repair. See [AUDIT-0.12.1.md](AUDIT-0.12.1.md). Prioritize real runtime acceptance tests and security controls before expanding remote MCP or autonomous writes.
+
+Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch tuning. Next measure real task quality/time, optimize shared index and team slot affinity, adapt concurrency using measured throughput, then evaluate ngram/MTP. No new model.

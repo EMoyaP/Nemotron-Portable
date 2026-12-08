@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.12.1
+AppVersion=0.12.2
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -27,6 +27,8 @@ Source: "..\edits.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\claude_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\memory_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\performance_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\PERFORMANCE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_team.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\benchmark_team.py"; DestDir: "{app}"; Flags: ignoreversion

@@ -95,3 +95,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.6 Windows CI 48163624262 passed. 0.22.7 moves beyond mocked RPC by adding official release native executable CI against synthetic Responses in network-disabled Linux container. Verify result and fix release-specific compatibility before more adapters. Actual Qwen4, Windows sandbox and target acceptance still pending. No new model or terminal release.
+
+
+0.22.7 actual native Codex Linux CI 48164401819 passed with synthetic provider. 0.22.8 extends actual executable CI to native fs and command RPCs under external Docker isolation. Next inspect real results, then process lifecycle/cancellation and real Windows sandbox + Qwen4 acceptance; no custom terminal backend, no production permission change.

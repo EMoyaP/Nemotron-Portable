@@ -69,3 +69,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.6 Windows CI 48163624262 passed. 0.22.7 adds native Codex release interoperability CI and three fixture unit tests. Distinguish genuine executable from synthetic provider and actual target model; no security certification. New CI pending.
+
+
+0.22.7 native Linux CI 48164401819 passed (one synthetic Responses request, exact text, zero rejected requests). 0.22.8 adds seven mocked native tools contract tests and actual native fs/process CI with fixed fixtures, external Docker isolation only. New CI pending. No actual model, native host sandbox, production terminal or security certification.

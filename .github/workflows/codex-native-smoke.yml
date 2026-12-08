@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/codex-native-smoke.yml'
       - 'codex_native_ci.py'
+      - 'codex_native_tools_ci.py'
       - 'codex_appserver_probe.py'
       - 'codex_sandbox_probe.py'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
                   shutil.copyfileobj(source,target)
           pathlib.Path(sys.argv[2]).chmod(0o555)
           PY
-          cp codex_native_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
+          cp codex_native_ci.py codex_native_tools_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
           chmod -R a+rX "$RUNNER_TEMP/ugia-codex-input"
       - name: Provision CI-only Python image
         shell: bash
@@ -59,6 +60,17 @@ jobs:
             --workdir /fixture --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
             "$UGIA_FIXTURE_IMAGE" python /fixture/codex_native_ci.py --codex /fixture/codex --approve-ci-fixture \
             | tee "$RUNNER_TEMP/ugia-codex-report/native-report.json"
+      - name: Native filesystem and process RPCs in the existing external isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --pull never --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 192 --memory 4096m --memory-swap 4096m \
+            --cpus 2 --user 65534:65534 --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 \
+            --mount "type=bind,source=$RUNNER_TEMP/ugia-codex-input,target=/fixture,readonly" \
+            --workdir /fixture --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+            "$UGIA_FIXTURE_IMAGE" python /fixture/codex_native_tools_ci.py --codex /fixture/codex --approve-ci-fixture \
+            | tee "$RUNNER_TEMP/ugia-codex-report/native-tools-report.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

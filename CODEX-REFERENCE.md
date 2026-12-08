@@ -28,3 +28,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.22.7 selects official release rust-v0.169.0 for real-executable CI (not the previously inspected main commit). Pin public archive SHA-256 and exercise the upstream App Server in isolated Linux with synthetic Responses. Native CI and target acceptance pending. See CODEX-NATIVE-CI.md.
+
+
+0.22.7 native CI passed: official 0.169.0 App Server completed a synthetic local turn (run 48164401819). 0.22.8 extends real-executable CI to native filesystem and process RPCs, using container external isolation only. No replacement filesystem or command execution engine added. Production and native Windows sandbox acceptance pending.

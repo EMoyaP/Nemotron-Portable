@@ -189,3 +189,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.22.4 — Codex sandbox acceptance
 0.22.3 Windows/Docker CI passed. Operator-only probe uses independently provisioned native Codex sandbox. No custom sandbox, no bundled binary, no arbitrary host execution. See CODEX-SANDBOX.md. CI pending.
+
+
+## 0.22.5 — native Responses API contract
+0.22.4 Windows CI passed. Use llama.cpp native Responses API, no duplicate translation layer. Fixed authenticated local probe covers text, SSE, synthetic tool calls and replay; see CODEX-RESPONSES.md. CI and real Qwen4 acceptance pending.

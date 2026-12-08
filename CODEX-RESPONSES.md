@@ -1,0 +1,9 @@
+# 0.22.5 — native Responses API acceptance
+
+Verified the pinned llama.cpp b12973 source (59b716523f1ba73be12a9f0f51eb4c072b7fa523), tools/server/README.md and tools/server/server.cpp. It natively exposes /v1/responses and /v1/responses/input_tokens, converting Responses requests internally to Chat Completions. Do not build a duplicate converter. Codex pinned model-provider-info uses Responses API. Native route presence does not establish semantic or streaming compatibility.
+
+Start Studio normally, finish active inference and run from its installation with the installed Python:
+
+    python codex_responses_cli.py --approve-fixed-fixtures --output responses-report.json
+
+Local authenticated server lease, fixed prompts only, no project access, no tool execution, no API key in CLI/report, no redirect/proxy, fixed loopback endpoint. Checks: token count, nonstream text, SSE text, SSE function call with exact arguments, replay of fixed synthetic function output using full input history. Reports timings and available usage; no cloud requests. Only expected configured model, 1–2 idle slots; erase volatile cache before/after, not disk snapshots. No new model or runtime download. SSE capped at 512 KiB, 64 KiB per line, 2000 events and 90-second deadline checks; socket blocking calls can extend wall time. HTTP request timeout is per blocking operation, not a hard end-to-end guarantee. Stop other direct model clients. Failures are diagnostic evidence, not proof of missing server API. No Codex binary or app-server executed. A passing fixture is necessary evidence, not a full Codex tool compatibility/security or quality claim; cancellation, reasoning items, usage, model catalog, full multi-tool interactions, context limits, custom tool schemas and app-server acceptance remain separate gates. Tests simulate the response contract and parse actual SSE bytes, not real inference. Target Lenovo run pending.

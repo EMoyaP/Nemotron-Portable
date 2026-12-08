@@ -86,3 +86,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.3 Windows CI 48160537195 and Docker CI 48160537190 passed. 0.22.4 adds native Codex sandbox acceptance probe and formal reuse-first rule. Next actual Codex binary acceptance in disposable Windows, llama.cpp Responses API contract checks and app-server compatibility before terminal integration. Existing Docker and local agent baseline unchanged.
+
+
+0.22.4 Windows CI 48161428542 passed. 0.22.5 reuses native llama.cpp Responses endpoints with a bounded operator probe and no translator. Next actual model fixture and pinned Codex app-server integration experiment; terminal remains gated by real sandbox tests. No runtime/model change.

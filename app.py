@@ -16,6 +16,7 @@ from agent_team import Teams, free_ram
 from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
+import codex_responses_probe as responses_probe
 import explorer_engine as explorer
 import editor_engine as editor
 from checkpoint_engine import Checkpoints
@@ -240,6 +241,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200,WORKSPACES.pick(x.get('consent'),x.get('remember',False),x.get('recent')))
             if path=='/api/workspaces/forget':
                 return self.respond(200,WORKSPACES.forget(x.get('id'),x.get('consent')))
+            if path=='/api/codex/responses-probe':
+                if x.get('consent') is not True:raise ValueError('Explicit synthetic inference consent required.')
+                if not API_KEY:raise ValueError('Start Studio with the standard authenticated launcher.')
+                if not MEMORY.lock.acquire(blocking=False):raise ValueError('Local inference is busy.')
+                try:
+                    MEMORY.active=None
+                    MEMORY.agent_owner=None
+                    result=responses_probe.run(responses_probe.LocalClient(LLM_PORT,API_KEY),MODEL)
+                    return self.respond(200,result)
+                finally:MEMORY.lock.release()
             if path=='/api/calibration/case':
                 if x.get('consent') is not True:raise ValueError('Explicit benchmark consent required.')
                 if not API_KEY:raise ValueError('Start Studio with the standard launcher.')

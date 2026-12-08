@@ -60,3 +60,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.3 Windows CI 48160537195 and Docker CI 48160537190 passed. 0.22.4 adds eight simulated native-sandbox probe regression tests; actual upstream executable and Windows isolation not yet verified. No terminal release or security certification.
+
+
+0.22.4 Windows CI 48161428542 passed. 0.22.5 adds nine simulated Responses contract/SSE parser tests, no actual target inference. Native endpoint source verified; real Qwen4 protocol, Codex harness, sandbox and performance gates remain open.

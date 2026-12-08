@@ -19,3 +19,6 @@ Prefer proven upstream components where their API, license, offline behavior, se
 
 ## Reuse-first rule (0.22.4)
 Prefer actual upstream modules, executable interfaces or maintained libraries before equivalent custom functionality. Document pinned interface, license, dependencies, security acceptance and measured benefit. Implement adapter glue or missing capabilities only. Do not equate inspiration with reuse. Fixed-fixture native Codex sandbox adapter now available for source-checkout acceptance; see CODEX-SANDBOX.md. No host terminal enabled. Next actual binary acceptance and Responses API compatibility with pinned llama.cpp, before adopting upstream agent harness.
+
+
+0.22.5: pinned llama.cpp b12973 (59b716523f1ba73be12a9f0f51eb4c072b7fa523) exposes native Responses and input-token-count routes. Reuse these directly. Added fixed local contract probes; actual Qwen4 and upstream Codex harness compatibility pending. See CODEX-RESPONSES.md.

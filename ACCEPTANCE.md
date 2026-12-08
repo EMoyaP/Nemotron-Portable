@@ -36,3 +36,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.20.5 Windows CI 48142840831 and Linux Docker CI 48142841041 succeeded. 0.21.0 adds real local Git fixture tests for worktree foundations; does not yet satisfy the isolated concurrent agent writes or recovery gate. See WORKTREE-ENGINE.md.
+
+
+0.21.0 Windows CI 48143553260 passed. 0.21.1 implements isolated worktree writer teams with scripted-inference real Git regression fixtures. CI pending. This is not yet a complete concurrent write/integration acceptance or target model benchmark; review integration, recovery, actual Qwen4 inference and security gates remain open.

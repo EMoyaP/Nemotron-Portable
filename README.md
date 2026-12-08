@@ -150,3 +150,8 @@ All seven 0.20.4 Linux Docker families and Windows CI verified successful. New e
 ## 0.21.0 — Worktree foundation
 
 Operator-only CLI creates detached Git worktrees at an exact base, inspects isolated tracked changes and refuses unsafe cleanup. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). No agent write integration, automatic merge or new model; actual CI pending.
+
+
+## 0.21.1 — isolated writing teams
+
+0.21.0 Windows CI verified successful. Explicit operator task/file assignments, independent detached worktrees, per-edit approval, shared adaptive inference slots, same-path conflict review, CLI/API. No automatic merge, test execution in writer mode or persistent agent resume. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). New CI and Qwen4 validation pending.

@@ -11,3 +11,18 @@ Each creation gets a random ID, a manifest recording the pinned base commit, and
 Git calls use fixed argv, local Git only, no shell, protocol disabled, no lazy fetch, hooks redirected to an empty temporary directory, global/system config ignored, and common risky local filter/include/partial clone settings rejected. Git itself and the repository must still be trusted. No guarantees against races with other processes, malicious repository metadata, Git vulnerabilities, ignored content created concurrently, or all possible Git configurations. No automatic agent access, writes, commits, merges, push, deletion of changed worktrees or background execution. Current Team specialists remain read-only.
 
 Tests exercise real Git fixture creation, isolation, diff, source advance and cleanup refusal. Windows and Linux execution require actual CI results. Next: integrate narrowly scoped reviewed agent writes, bounded conflict detection, per-file approval and safe integration, persistent recovery, then measured concurrent tasks on the target hardware.
+
+
+## 0.21.1 — isolated writing teams (CLI/API foundation)
+
+Windows CI for 0.21.0 succeeded (48143553260). Start Studio normally; select a clean ordinary Git project under its configured project root. Provide a reviewed task JSON file containing two to five assignments with unique roles and one to eight exact relative writable files each. Example:
+
+```json
+[{"role":"implementation","objective":"Implement the feature","paths":["feature.py"]},{"role":"qa","objective":"Add independent tests","paths":["tests/test_feature.py"]}]
+```
+
+    python writing_team_cli.py --project my-project --objective "Implement and test feature" --tasks assignments.json --approve-worktrees
+
+Use --sequential to limit inference to one slot. The existing server team_round holds the shared inference lease and uses the adaptive admission policy (maximum two simultaneous inference slots) without another model. The CLI approves each edit or patch separately. Agents may read eligible project files and write only the exact allocated paths inside their own detached worktree. Case-insensitive and parent-path overlaps are rejected before creating worktrees. No MCP/web/build/test execution in writer mode (syntax checks only); ordinary agent/team behavior unchanged. The source must remain clean at the same HEAD for new rounds/approved edits. The server rechecks worktree identity and out-of-scope changes before executing them. Worktrees are kept under DATA/agent-worktrees, outside the selected project, with per-worktree manifests. Stop other programs modifying the repositories and trust the local repository/Git; this is not a filesystem sandbox or cross-process lock. The app uses its existing loopback trust boundary, not new authenticated user identity.
+
+Review after completion/cancellation: tracked diff and status per worktree, actual changed paths and same-path conflict flags. Untracked paths are listed but not included in tracked diff; review their contents separately. No semantic merge detection, automatic commits, merge, apply, deletion or integration. The team is in-memory; manifests and changes survive restarts, not agent state or approvals. Use worktree_cli to inspect retained checkouts after restart, and do not delete dirty ones. A failed partial creation retains its artifacts for manual recovery. CLI/API only; no new web panel yet. New tests exercise real local Git plus scripted model actions and per-edit approval, not real Qwen4 parallel performance. CI and target validation pending. Next: reviewed integration and exact recovery.

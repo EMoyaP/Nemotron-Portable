@@ -13,6 +13,7 @@ from agent_runtime import Agents, project_list, create_project, read_file, list_
 import web_knowledge as web
 import build_engine as build
 from agent_team import Teams, free_ram
+from writing_team import WritingTeams
 from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
@@ -38,6 +39,7 @@ PLANS=Plans()
 MCP=Approvals()
 AGENTS=Agents()
 TEAMS=Teams()
+WRITING_TEAMS=WritingTeams()
 CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
 EXPERIENCES=Experiences(DATA/'agent-experiences.sqlite3')
 DOCUMENTS=Documents(DATA/'agent-documents.sqlite3')
@@ -318,6 +320,17 @@ class Handler(BaseHTTPRequestHandler):
                 team=TEAMS.get(x.get('id'))
                 with team.lock:
                     return self.respond(200,LEARNING.record(team,calibration.profile(),x.get('kind'),x.get('revision'),x.get('accepted')))
+            if path=='/api/writing-team/start':
+                return self.respond(201,WRITING_TEAMS.start(select_project(ROOT,x.get('project')),DATA,x.get('objective'),x.get('tasks'),x.get('mode','auto'),x.get('limit',12),x.get('consent')))
+            if path in ('/api/writing-team/round','/api/writing-team/status','/api/writing-team/decide','/api/writing-team/cancel','/api/writing-team/review'):
+                team=WRITING_TEAMS.get(x.get('id'))
+                if path=='/api/writing-team/round':result=team_round(team)
+                elif path=='/api/writing-team/decide':result=team.decide(x.get('worker'),x.get('decision'),x.get('allow'))
+                elif path=='/api/writing-team/cancel':result=team.cancel()
+                elif path=='/api/writing-team/review':result=team.review()
+                else:
+                    with team.lock:result=team.view()
+                return self.respond(200,result)
             if path=='/api/team/start':
                 return self.respond(201,TEAMS.start(ROOT,x.get('project'),x.get('objective'),x.get('count',3),x.get('mode','auto'),x.get('skill',''),x.get('references')))
             if path in ('/api/team/round','/api/team/status','/api/team/cancel'):

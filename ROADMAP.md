@@ -62,3 +62,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.20.5 Windows CI 48142840831 and seven Linux Docker family jobs 48142841041 passed. 0.21.0 adds operator-controlled detached worktree creation, review and clean-only removal with actual local Git regression tests. Current teams remain read-only; next reviewed agent writes, conflict handling and recovery. Windows/Lenovo Docker and model acceptance remains required. No change to release gates.
+
+
+0.21.0 Windows CI 48143553260 passed. 0.21.1 adds isolated writer teams using explicit disjoint file assignments, per-edit approval, source/worktree checks, shared adaptive inference and same-path review. No automatic merge or test execution within writer mode; real Qwen4 concurrent acceptance pending. Next: reviewed integration, conflict/recovery gates and target benchmarks. Original model and release gates unchanged.

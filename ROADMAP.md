@@ -89,3 +89,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.4 Windows CI 48161428542 passed. 0.22.5 reuses native llama.cpp Responses endpoints with a bounded operator probe and no translator. Next actual model fixture and pinned Codex app-server integration experiment; terminal remains gated by real sandbox tests. No runtime/model change.
+
+
+0.22.5 Windows CI 48162728995 passed. 0.22.6 implements native App Server stdio acceptance client, default handshake/ephemeral thread and optional fixed text turn. Actual Codex/Qwen4 compatibility, sandbox and process lifecycle acceptance required before terminal or production upstream engine. No new model.

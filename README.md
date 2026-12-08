@@ -193,3 +193,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.22.5 — native Responses API contract
 0.22.4 Windows CI passed. Use llama.cpp native Responses API, no duplicate translation layer. Fixed authenticated local probe covers text, SSE, synthetic tool calls and replay; see CODEX-RESPONSES.md. CI and real Qwen4 acceptance pending.
+
+
+## 0.22.6 — native Codex App Server experiment
+0.22.5 Windows CI passed. Operator-only source-checkout probe for upstream App Server initialization, verified local provider, ephemeral thread and optional fixed text turn. No production terminal or agent switch. See CODEX-APPSERVER.md. New CI pending.

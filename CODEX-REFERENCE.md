@@ -22,3 +22,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.22.5: pinned llama.cpp b12973 (59b716523f1ba73be12a9f0f51eb4c072b7fa523) exposes native Responses and input-token-count routes. Reuse these directly. Added fixed local contract probes; actual Qwen4 and upstream Codex harness compatibility pending. See CODEX-RESPONSES.md.
+
+
+0.22.6: native App Server stdio acceptance client using pinned RPC contract, private configuration, fixed local Responses provider and ephemeral read-only thread. Optional synthetic text turn in independently isolated disposable host only. No upstream source copied, no production engine switch. See CODEX-APPSERVER.md. Reuse-first rule retained.

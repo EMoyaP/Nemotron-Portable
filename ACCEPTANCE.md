@@ -30,3 +30,6 @@ CI executes first-party reference implementations against the fixed tests and mo
 CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure in fixture encoding. Explicit UTF-8 bytes now preserve fixture and oracle hashes across Windows/Linux; test checks exact bytes. New pipeline required.
 
 0.20.0 corrected CI 48130520111 passed all 153 tests and installer compilation. 0.20.1 adds real Linux container smoke coverage, see [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). Check actual workflow results before claiming successful real execution. Target Windows and model/competitor acceptance gates remain open.
+
+
+0.20.4 all seven Linux Docker smoke family jobs and Windows validation/installer succeeded (48135143469, 48135143652). 0.20.5 adds an explicitly authorized offline target Docker acceptance report from source checkout; see BUILD-ENGINE.md. Do not mark the Windows/Lenovo acceptance gate passed from Linux CI or mocked Windows tests. Confirm actual backend separately if WSL2 is required; report is not backend attestation. Model, artifact export, security/recovery and competitor gates remain unchanged.

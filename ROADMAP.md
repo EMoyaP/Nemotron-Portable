@@ -56,3 +56,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.20.3 all six Linux Docker family jobs in workflow 48134599580 succeeded; check Windows workflow separately. 0.20.4 adds fixed Maven/JUnit and .NET/MSTest offline dependency fixtures and exact local derived image IDs. Await CI before marking real recipes accepted; next Windows Docker/WSL, model/hardware, security/recovery and competitor evaluations. No change to model/training or original release gates.
+
+
+0.20.4 verified all seven Linux Docker family jobs (48135143469) and Windows CI (48135143652). 0.20.5 adds an offline target Docker acceptance harness and report, with explicit approval and no downloads. Actual Windows Docker/WSL execution and model tests on the Lenovo still required. Next: review new CI, collect target report, continue isolated worktrees, exact recovery, security and comparative evaluations. Original release gates retained.

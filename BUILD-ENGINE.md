@@ -32,3 +32,13 @@ Build exit zero means command succeeded, not proof of app correctness or all tes
 ## Validation
 
 Automated tests cover profile detection, lockfile rules, pinned images, fixed commands, snapshot constraints, approvals, cleanup and simulated exit results. They do not execute real Docker builds, install SDKs, certify sandbox security or establish actual Qwen4 performance. Run smoke projects per stack on target hardware with trusted images before production use.
+
+
+## Target acceptance (0.20.5)
+
+From the reviewed source checkout (tests are not bundled in the installed app), configure trusted local images for all seven families, including the fixture-specific Maven cache and NuGet feed/lockfile described in CONTAINER-VALIDATION.md. The operator must provision these independently, with authorization, before disconnecting the network. The runner never installs, pulls, builds images or invokes a model. Review the fixed fixtures and image provenance before explicitly authorizing execution. Close Studio during the run (execution lock is in-process only).
+
+    python tests/target_docker_acceptance.py --approve-fixed-fixtures --family python --output python-target.json
+    python tests/target_docker_acceptance.py --approve-fixed-fixtures --dotnet-lock dotnet-smoke.lock.json --output target-full.json
+
+No --family means all seven families. A partial selection cannot pass the full matrix. Missing image/cache configuration or Docker engine is reported as blocked or failed, not success. Reports include host OS, kernel/version of the local Linux engine, configured immutable images, inspected image IDs, per-family evidence and exact selected/full/Windows flags; no existing report is overwritten. Exit 1 for any blocked/failed selected family. A Windows full-matrix pass is synthetic evidence on that host, not proof of WSL2 vs Hyper-V, general project compatibility or model quality. Reports are local and unsigned; review before sharing.

@@ -8,6 +8,8 @@ on:
       - agent_runtime.py
       - edits.py
       - tests/docker_smoke.py
+      - tests/target_docker_acceptance.py
+      - tests/test_target_docker_acceptance.py
       - tests/fixtures/offline-smoke/**
       - .github/workflows/docker-smoke.yml
   workflow_dispatch:
@@ -95,10 +97,16 @@ jobs:
           args=()
           if [[ "$SMOKE_FAMILY" == dotnet ]]; then args+=(--dotnet-lock dotnet-smoke.lock.json); fi
           python tests/docker_smoke.py "$SMOKE_FAMILY" --output docker-smoke.json "${args[@]}"
+      - name: Validate target acceptance report on Linux (not Windows proof)
+        if: matrix.family == 'python'
+        run: |
+          python tests/target_docker_acceptance.py --approve-fixed-fixtures --family python --output target-smoke.json
+          python -c "import json; r=json.load(open('target-smoke.json')); assert r['selected_passed'] and not r['full_matrix_passed'] and not r['windows_full_matrix_passed'] and r['host_system']=='Linux'"
       - uses: actions/upload-artifact@v4
         with:
           name: docker-smoke-${{ matrix.family }}
           path: |
             docker-smoke.json
             dotnet-smoke.lock.json
+            target-smoke.json
           if-no-files-found: error

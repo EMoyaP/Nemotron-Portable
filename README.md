@@ -140,3 +140,8 @@ Node TAP reporter correction, Rust real build/test smoke fixtures, .NET 10 real 
 ## 0.20.4 — container acceptance phase 4
 
 0.20.3 six Linux Docker jobs verified successful. Adds Maven/Java JUnit and package-based .NET MSTest positive/negative smoke tests, with fixed CI-only dependency provisioning and exact local derived image IDs. Studio continues to run builds offline, with no automatic downloads. CI results pending; see [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md).
+
+
+## 0.20.5 — target Docker acceptance
+
+All seven 0.20.4 Linux Docker families and Windows CI verified successful. New explicitly approved offline source-checkout target report for the same fixed fixtures, with blocked/failed/passed outcomes and strict full-matrix flags. See [BUILD-ENGINE.md](BUILD-ENGINE.md). No actual Lenovo/Windows Docker validation yet, no new model or automatic downloads.

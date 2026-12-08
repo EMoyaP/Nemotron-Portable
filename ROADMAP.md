@@ -22,3 +22,5 @@ Phase 0.9: optional isolated Python unittest runner, approvals and manifest bind
 Evaluation foundation: record model-reported token counts, round time and sequential/adaptive comparison driver; manual acceptance and real performance measurements remain pending.
 
 Phase 0.10: bounded code intelligence (Python AST and multilang heuristics, lexical retrieval + local imports), empty-project creation, expanded file allowlist, adjustable step budget, optional reviewed web search/documentation via SearXNG. Tree-sitter/LSP, real multi-stack execution profiles, exact session resume, write-capable agents and remote MCP remain pending. Web is disabled unless explicitly configured; real model/Internet validation pending.
+
+Phase 0.11 (reordered to prioritize application construction): first Universal Build Engine, 13 fixed offline build/test recipes, manifest/lockfile detection and individual approvals. Real toolchain smoke tests, dependency provisioning, safe artifact export, richer language analysis, exact persistent resume and remote MCP remain pending. No general shell or autonomous deployment.

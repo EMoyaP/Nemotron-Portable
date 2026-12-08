@@ -36,3 +36,7 @@ Evaluation starter now records usage/time from actual local requests and provide
 ## 0.10 progress
 
 Aider-inspired bounded repo map and lexical retrieval with deterministic local import links, expanded language support and optional public documentation lookup via explicitly configured SearXNG. No upstream code bundled. Full AST/LSP beyond Python, isolated multi-stack build/test and benchmarks remain pending.
+
+## 0.11 progress
+
+Universal Build Engine adds reviewed, digest-pinned local Docker recipes for seven toolchain families. Offline caches provisioned by operator. No upstream code copied. CI mocks container commands; actual multistack smoke builds, exact resume, worktrees, remote MCP and real model evaluations remain pending.

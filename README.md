@@ -74,3 +74,7 @@ Optional reviewed local Docker Python test execution (preinstalled pinned image,
 ## Code Intelligence & Web Knowledge · 0.10.0
 
 New empty-project creation, 12/24/48-step budget, expanded text-language support, bounded lexical code graph with local import links, optional individually reviewed public SearXNG search and documentation reading. See [CODE-WEB-ENGINE.md](CODE-WEB-ENGINE.md). Offline by default; no universal build/SDK or arbitrary terminal. No model or Python dependency added.
+
+## Universal Build Engine · 0.11.0
+
+13 fixed build/test recipes across Python, Node.js, Go, Rust, Maven, .NET and CMake; stack detection, local immutable image configuration, offline dependency caches, reviewed isolated execution and actual exit/log feedback. See [BUILD-ENGINE.md](BUILD-ENGINE.md). No automatic SDK/package downloads or artifact export. Real container builds and model performance pending.

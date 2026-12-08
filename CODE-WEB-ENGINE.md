@@ -29,3 +29,7 @@ Local model inference remains local.
 ## Tests and limitations
 
 Unit tests mock web network requests and verify approval, URL restrictions, private-address rejection, configuration change and source extraction; they do not prove live provider compatibility or security against every attack. Test real SearXNG on the intended device before use. Local code graph tests validate known relationships, not general program comprehension. No real model build benchmark or parity with Claude Code/Codex established. No upstream code copied.
+
+## 0.11 update
+
+The new [Universal Build Engine](BUILD-ENGINE.md) provides 13 optional fixed offline recipes for seven families; build and tests require approved local images/dependencies. Generation remains broader than actual executable support.

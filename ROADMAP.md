@@ -68,3 +68,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.21.1 Windows CI 48144524181 passed. 0.21.2 adds reviewed combined integration candidate, exact content/hash checks, conservative conflict rejection, and separately approved fixed offline build/test delegation. CLI only; actual candidate Docker and Qwen4 acceptance pending. Next persistent recovery, safe final integration/reversal, semantic conflict handling and target benchmarks. Original release gates unchanged.
+
+
+0.21.2 Windows CI 48145130441 passed. 0.21.3 adds opt-in persistent writer boundaries with durable in-flight markers, revision checks, explicit recovery of unchanged worktrees, no restored approvals, and checkpoint deletion. Actual process interruption/target acceptance pending; exact model-context resume, final publication/reversal, semantic conflicts and security gates remain open. No model change.

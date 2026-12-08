@@ -42,3 +42,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.21.1 Windows CI 48144524181 passed. 0.21.2 adds real Git integration candidate fixtures and mocked build delegation; actual integrated-candidate Docker, target Qwen4, safe source publication/reversal and exact recovery gates remain open. No stable certification.
+
+
+0.21.2 Windows CI 48145130441 passed. 0.21.3 adds stable-boundary writer recovery regression fixtures using real Git and scripted inference; actual crash/power-loss testing, exact model-context recovery and target acceptance remain open. No stable certification.

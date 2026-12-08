@@ -321,7 +321,13 @@ class Handler(BaseHTTPRequestHandler):
                 with team.lock:
                     return self.respond(200,LEARNING.record(team,calibration.profile(),x.get('kind'),x.get('revision'),x.get('accepted')))
             if path=='/api/writing-team/start':
-                return self.respond(201,WRITING_TEAMS.start(select_project(ROOT,x.get('project')),DATA,x.get('objective'),x.get('tasks'),x.get('mode','auto'),x.get('limit',12),x.get('consent')))
+                return self.respond(201,WRITING_TEAMS.start(select_project(ROOT,x.get('project')),DATA,x.get('objective'),x.get('tasks'),x.get('mode','auto'),x.get('limit',12),x.get('consent'),x.get('persist',False)))
+            if path=='/api/writing-team/checkpoints':
+                return self.respond(200,WRITING_TEAMS.checkpoints(select_project(ROOT,x.get('project')),DATA))
+            if path=='/api/writing-team/resume':
+                return self.respond(200,WRITING_TEAMS.resume(select_project(ROOT,x.get('project')),DATA,x.get('id'),x.get('consent')))
+            if path=='/api/writing-team/delete-checkpoint':
+                return self.respond(200,WRITING_TEAMS.delete_checkpoint(select_project(ROOT,x.get('project')),DATA,x.get('id'),x.get('consent')))
             if path in ('/api/writing-team/round','/api/writing-team/status','/api/writing-team/decide','/api/writing-team/cancel','/api/writing-team/review'):
                 team=WRITING_TEAMS.get(x.get('id'))
                 if path=='/api/writing-team/round':result=team_round(team)

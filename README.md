@@ -160,3 +160,8 @@ Operator-only CLI creates detached Git worktrees at an exact base, inspects isol
 ## 0.21.2 — reviewed integration candidates
 
 0.21.1 Windows CI verified successful. New CLI previews and hashes disjoint reviewed writer changes, stages a separate detached integration candidate, and offers explicitly approved fixed offline build/test validation. Original source unchanged; no automatic merge, publishing or exact recovery. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). New CI pending.
+
+
+## 0.21.3 — writer recovery
+
+0.21.2 Windows CI verified successful. Opt-in SQLite stable-boundary writer checkpoints, explicit recovery with content checks, invalidated approvals, interrupted-operation blocking and separate checkpoint deletion. Not exact inference-context resume; no automatic recovery of ambiguous edits. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). CI pending.

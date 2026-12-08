@@ -62,6 +62,16 @@ def scoped(project,relative):
 def skill_catalog(project):
     # Descriptions only; explicit load action selects one registered skill.
     return [{"path":s["path"],"name":s["name"],"description":s["description"][:200]} for s in compat.inventory(project)["skills"][:40]]
+def suggest_skills(project,query):
+    from code_intelligence import terms
+    q=terms(query)
+    ranked=[]
+    for item in skill_catalog(project):
+        score=3*len(q & terms(item["name"]))+len(q & terms(item["description"]))
+        if score:ranked.append((score,item))
+    ranked.sort(key=lambda t:(-t[0],t[1]["path"]))
+    return {"matches":[item for _,item in ranked[:5]],"note":"Local lexical suggestions; no skill downloaded or installed."}
+
 def load_skill(project,path):
     if path not in {s["path"] for s in skill_catalog(project)}:
         raise ValueError("Unknown skill.")

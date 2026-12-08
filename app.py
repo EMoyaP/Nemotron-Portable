@@ -7,6 +7,7 @@ import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
 from performance_engine import Performance
+from adaptive_engine import hardware_report
 from agent_runtime import Agents, project_list, create_project, read_file, list_files
 import web_knowledge as web
 import build_engine as build
@@ -147,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/':
             b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
         if path=='/api/performance':
-            return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS})
+            return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS,'hardware':hardware_report(free_ram(),PARALLEL_SLOTS)})
         if path=='/api/status':
             try: models=local_api('/v1/models').get('data',[]); available=bool(models)
             except Exception: models=[]; available=False

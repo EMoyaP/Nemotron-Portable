@@ -30,3 +30,5 @@ Phase 0.12: reviewed episodic memory with project isolation, explicit shared sco
 Maintenance 0.12.1: reconcile generic file and metadata access, actual agent token limits, CI with locked PDF package, local offline diagnostics and preserve GGUF revision on normal repair. See [AUDIT-0.12.1.md](AUDIT-0.12.1.md). Prioritize real runtime acceptance tests and security controls before expanding remote MCP or autonomous writes.
 
 Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch tuning. Next measure real task quality/time, optimize shared index and team slot affinity, adapt concurrency using measured throughput, then evaluate ngram/MTP. No new model.
+
+0.13 integration foundation: shared incremental parse cache, reverse impact, optional CBM MCP config/pin, Firecrawl local adapter, within-run doc retrieval, skill suggestions, conservative measured team admission and experimental ngram flag. See INTEGRATIONS-0.13.md for license checks and remaining work. Pending persistent native graph/doc retrieval, actual external service tests, hardware calibration, event queue/worktrees, MTP and advanced learning. Prioritize real runtime acceptance.

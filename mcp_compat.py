@@ -2,7 +2,7 @@
 A server is executable code with host-user permissions: not an OS sandbox.
 Never starts an imported server until a user explicitly approves the launch.
 """
-import json,os,queue,re,secrets,shutil,subprocess,threading,time
+import json,os,queue,re,secrets,shutil,subprocess,threading,time,hashlib
 from pathlib import Path
 from claude_compat import config
 MAX_LINE=1024*1024
@@ -17,6 +17,13 @@ def resolve_env(value):
         return os.environ[key]
     return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}",sub,value)
 
+def verify_pin(path,expected):
+    if not isinstance(expected,str) or not re.fullmatch(r"[a-fA-F0-9]{64}",expected):
+        raise MCPError("Invalid executable SHA-256.")
+    with Path(path).open("rb") as stream:
+        actual=hashlib.file_digest(stream,"sha256").hexdigest()
+    if actual!=expected.lower():raise MCPError("MCP executable hash mismatch.")
+
 def definition(project,name):
     cfg=config(project).get(name)
     if not cfg or cfg.get("type","stdio")!="stdio": raise MCPError("Solo servidores stdio en esta versión.")
@@ -26,11 +33,13 @@ def definition(project,name):
     if not resolved: raise MCPError("Ejecutable no instalado: "+command)
     exe=Path(resolved).resolve()
     if os.name=="nt" and exe.suffix.lower() not in (".exe",".com"): raise MCPError("Usa un ejecutable .exe (por ejemplo node.exe con script JS), no .cmd ni .bat.")
+    pin=cfg.get("ugia_sha256")
+    if pin is not None:verify_pin(exe,pin)
     inherited={k:v for k,v in os.environ.items() if k.upper() in {"PATH","SYSTEMROOT","WINDIR","TEMP","TMP","HOME","USERPROFILE","APPDATA","LOCALAPPDATA","LANG","LC_ALL","PATHEXT","COMSPEC","SYSTEMDRIVE","PROGRAMFILES","PROGRAMFILES(X86)"}}
     for key,value in env.items():
         if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",key): raise MCPError("Nombre de variable inválido.")
         inherited[key]=resolve_env(value)
-    return {"argv":[str(exe),*[resolve_env(a) for a in args]],"cwd":str(project),"env":inherited,"raw_args":args,"env_names":sorted(env)}
+    return {"argv":[str(exe),*[resolve_env(a) for a in args]],"cwd":str(project),"env":inherited,"raw_args":args,"env_names":sorted(env),"pin":pin}
 
 class Client:
     def __init__(self, spec, timeout=60):
@@ -114,12 +123,13 @@ class Approvals:
             self.pending={k:v for k,v in self.pending.items() if v[0]>time.monotonic()}
             if len(self.pending)>=30:raise MCPError("Demasiadas solicitudes pendientes.")
             self.pending[token]=(time.monotonic()+300,spec,operation,tool,args)
-        return {"token":token,"operation":operation,"server":server,"command":spec["argv"][0],"configured_args":spec["raw_args"],"environment_names":spec["env_names"],"cwd":spec["cwd"],"tool":tool,"arguments":args,"warning":"El servidor es un programa con los permisos de tu usuario; puede acceder a archivos, red y credenciales configuradas. No es un sandbox."}
+        return {"token":token,"operation":operation,"server":server,"command":spec["argv"][0],"configured_args":spec["raw_args"],"executable_sha256":spec.get("pin"),"environment_names":spec["env_names"],"cwd":spec["cwd"],"tool":tool,"arguments":args,"warning":"El servidor es un programa con los permisos de tu usuario; puede acceder a archivos, red y credenciales configuradas. No es un sandbox."}
     def approve(self,token):
         if not isinstance(token,str):raise MCPError("Confirmación inválida.")
         with self.lock:item=self.pending.pop(token,None)
         if not item or item[0]<time.monotonic():raise MCPError("Confirmación caducada o ya utilizada.")
         _,spec,operation,tool,args=item
+        if spec.get("pin") is not None:verify_pin(spec["argv"][0],spec["pin"])
         with Client(spec) as client:
             tools=client.tools()
             if operation=="list":return {"tools":tools}

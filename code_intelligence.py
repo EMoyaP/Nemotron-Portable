@@ -5,6 +5,8 @@ from pathlib import PurePosixPath
 import posixpath
 import re
 import time
+import threading
+import hashlib
 
 MAX_FILES=600
 MAX_BYTES=8*1024*1024
@@ -93,11 +95,19 @@ class CodeIndex:
         self.manifests=[]
         self.partial=False
         self.built=0
+        self.lock=threading.RLock()
+        self.parsed={}
+        self.refreshes=0
+        self.reused=0
     def refresh(self):
+        with self.lock:self._refresh()
+    def _refresh(self):
         from agent_runtime import list_files,read_file
         self.entries.clear();self.vocab.clear();self.links.clear();self.reverse.clear();self.manifests.clear()
         total=0
         self.partial=False
+        next_parsed={}
+        self.reused=0
         for path in list_files(self.project):
             if len(self.entries)>=MAX_FILES:
                 self.partial=True
@@ -108,11 +118,18 @@ class CodeIndex:
             if total>MAX_BYTES:
                 self.partial=True
                 break
-            item=extract(path,text)
+            digest=hashlib.sha256(text.encode("utf-8")).digest()
+            previous=self.parsed.get(path)
+            if previous and previous[0]==digest:
+                _,item,vocabulary=previous
+                self.reused+=1
+            else:
+                item=extract(path,text)
+                vocabulary=(terms(path.replace("/"," ").replace("."," ")),
+                    terms(" ".join(s["name"] for s in item["symbols"])),terms(text[:12000]))
+            next_parsed[path]=(digest,item,vocabulary)
             self.entries[path]=item
-            self.vocab[path]=(terms(path.replace("/"," ").replace("."," ")),
-                terms(" ".join(s["name"] for s in item["symbols"])),
-                terms(text[:12000]))
+            self.vocab[path]=vocabulary
             name=PurePosixPath(path).name
             if name in MANIFESTS:self.manifests.append({"path":path,"technology":MANIFESTS[name]})
             elif name.endswith(".csproj"):self.manifests.append({"path":path,"technology":".NET"})
@@ -123,20 +140,27 @@ class CodeIndex:
                 if len(set(possible))==1:
                     target=possible[0]
                     self.links[path].add(target);self.reverse[target].add(path)
+        self.parsed=next_parsed
+        self.refreshes+=1
         self.built=time.monotonic()
     def ensure(self):
         if not self.built or time.monotonic()-self.built>15:self.refresh()
-    def invalidate(self):self.built=0
+    def invalidate(self):
+        with self.lock:self.built=0
     def overview(self):
+        with self.lock:return self._overview()
+    def _overview(self):
         self.ensure()
         languages=Counter(i["language"] for i in self.entries.values())
         # Preserve evidence that map entries are limited and not a complete compiler graph.
         return {"indexed_files":len(self.entries),"resolved_import_edges":sum(map(len,self.links.values())),
             "languages":dict(languages.most_common(12)),"manifest_hints":self.manifests[:12],
-            "partial_or_bounded":True,"budget_hit":self.partial,
+            "partial_or_bounded":True,"budget_hit":self.partial,"refreshes":self.refreshes,"reused_parses":self.reused,
             "note":"Python AST; other symbol extraction is heuristic. Import links only for resolvable local Python/JS/TS paths; not a call graph.",
             "map":[{"path":p,"symbols":i["symbols"][:4]} for p,i in list(self.entries.items())[:12]]}
     def query(self,query):
+        with self.lock:return self._query(query)
+    def _query(self,query):
         self.ensure()
         q=terms(query)
         scored=[]
@@ -153,3 +177,21 @@ class CodeIndex:
                 "imported_by":sorted(self.reverse[path])[:4],"score":score})
         return {"query":query,"hits":hits,"indexed_files":len(self.entries),
                 "note":"Bounded lexical ranking and local import links; reread current source before editing."}
+
+    def impact(self,path):
+        with self.lock:
+            self.ensure()
+            if path not in self.entries:raise ValueError("File absent from bounded index.")
+            seen={path}
+            frontier=[path]
+            for _ in range(3):
+                following=[]
+                for p in frontier:
+                    for q in sorted(self.reverse.get(p,())):
+                        if q not in seen and len(seen)<41:
+                            seen.add(q);following.append(q)
+                frontier=following
+            hits=sorted(seen-{path})
+            tests=[p for p in sorted(seen) if any(x in p.lower().split("/") for x in ("tests","test","__tests__")) or re.search(r"(^|/)(test_|.*[.]test[.]|.*[.]spec[.])",p,re.I)]
+            return {"path":path,"possible_dependents":hits[:30],"test_candidates":tests[:12],
+                    "note":"Bounded reverse import graph, depth 3; candidates only, not coverage. Run broader tests if uncertain."}

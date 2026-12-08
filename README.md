@@ -90,3 +90,7 @@ Shared generic project path restrictions, metadata link/reparse rejection, real 
 ## Performance maintenance · 0.12.2
 
 Volatile single-agent KV prefix reuse, native inference metrics and optional CPU/batch controls; bootstrap repair fix. See [PERFORMANCE.md](PERFORMANCE.md). No claimed hardware speedup until measured.
+
+## 0.13 — integration foundations and adaptive performance
+
+Shared incremental-parse code index, impact queries, local skill ranking, empirical team concurrency, optional verified Codebase Memory MCP config, optional local Firecrawl reader, in-run document reuse and opt-in ngram speculation. See [INTEGRATIONS-0.13.md](INTEGRATIONS-0.13.md). External integrations require operator setup and live validation; no automatic installations or cloud services.

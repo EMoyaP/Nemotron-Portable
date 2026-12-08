@@ -11,6 +11,8 @@ import threading
 import time
 from agent_runtime import AgentRun, Agents, FINAL, text_value, select_project
 import claude_compat as compat
+from code_intelligence import CodeIndex
+from adaptive_engine import AdaptiveAdmission
 
 GIB=1024**3
 MAX_WORKERS=5
@@ -89,12 +91,12 @@ class Specialist(AgentRun):
         messages=super().prompt()
         messages[0]["content"]+=(
             "\nREAD-ONLY SPECIALIST: allowed actions are plan, list, search, read, "
-            "read_lines, repo_map, repo_query, build_detect, syntax, scope, skills, load_skill, finish. No edits, builds, MCP, web or commands."
+            "read_lines, repo_map, repo_query, repo_impact, skill_suggest, build_detect, syntax, scope, skills, load_skill, finish. No edits, builds, MCP, web or commands."
             "Report concise findings with file paths/line numbers and uncertainty.")
         return messages
     def execute(self,obj):
         if not isinstance(obj,dict) or obj.get("action") not in {
-                "plan","list","search","read","read_lines","repo_map","repo_query","build_detect","syntax","scope","skills","load_skill","finish"}:
+                "plan","list","search","read","read_lines","repo_map","repo_query","repo_impact","skill_suggest","build_detect","syntax","scope","skills","load_skill","finish"}:
             raise ValueError("Specialists have read-only tools.")
         return super().execute(obj)
 
@@ -111,6 +113,8 @@ class Team:
         self.summary=""
         self.rounds=0
         self.degraded=False
+        self.admission=AdaptiveAdmission()
+        self.shared_index=CodeIndex(project)
         self.metrics={"inference_calls":0,"peak_concurrent":0,"inference_seconds_sum":0.0,
                       "last_round_seconds":0.0,"last_limit":1,"failures":0,
                       "prompt_tokens":0,"completion_tokens":0,"usage_calls":0,"wall_seconds_sum":0.0}
@@ -121,7 +125,7 @@ class Team:
                 "mode":self.mode,"rounds":self.rounds,"summary":self.summary,
                 "workers":[{"role":role,"objective":goal,**run.view()}
                            for role,goal,run in self.workers],
-                "metrics":dict(self.metrics)}
+                "metrics":dict(self.metrics),"adaptive_policy":self.admission.status()}
     def plan(self,infer):
         messages=[{"role":"system","content":
             "You coordinate read-only coding and QA specialists. Split the objective into independent, "
@@ -142,7 +146,9 @@ class Team:
             if role.casefold() in {r.casefold() for r,_,_ in workers}:
                 raise ValueError("Duplicate specialist roles.")
             combined="Parent objective: "+self.objective+"\nYour independent investigation: "+goal
-            workers.append((role,goal,Specialist(self.project,combined,self.instructions,WORKER_STEPS)))
+            specialist=Specialist(self.project,combined,self.instructions,WORKER_STEPS)
+            specialist.code_index=self.shared_index
+            workers.append((role,goal,specialist))
         self.workers=workers
         self.state="running"
     def synthesize(self,infer):
@@ -163,7 +169,10 @@ class Team:
             if self.state not in {"planning","running","synthesis"}:
                 raise ValueError("Team is not active.")
             start=time.monotonic()
-            n=capacity(configured,self.mode,ram,self.degraded) if self.state=="running" else 1
+            running=self.state=="running"
+            ready_count=sum(run.state=="ready" for _,_,run in self.workers)
+            cap=capacity(configured,self.mode,ram,self.degraded) if running else 1
+            n=self.admission.choose(cap,ready_count) if running else 1
             pool=SlotPool(n,invoke)
             self.metrics["last_limit"]=n
             self.rounds+=1
@@ -194,6 +203,8 @@ class Team:
                 self.metrics["completion_tokens"]+=pool.completion_tokens
                 self.metrics["usage_calls"]+=pool.usage_calls
                 self.metrics["wall_seconds_sum"]+=self.metrics["last_round_seconds"]
+                if running and pool.usage_calls==pool.calls and not pool.failed and pool.calls>=2 and cap==2:
+                    self.admission.observe(n,pool.calls,pool.prompt_tokens,pool.completion_tokens,time.monotonic()-start)
                 if pool.failed:self.degraded=True
             return self.view()
     def cancel(self):

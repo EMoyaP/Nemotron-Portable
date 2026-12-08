@@ -93,6 +93,52 @@ class TextExtractor(HTMLParser):
         if tag in {"script","style","noscript","template"}:self.ignore=max(0,self.ignore-1)
     def handle_data(self,data):
         if not self.ignore:self.parts.append(data)
+def lookup(documents,query):
+    from code_intelligence import terms
+    q=terms(query)
+    hits=[]
+    for url,doc in documents.items():
+        score=len(q & terms(url+" "+doc.get("excerpt","")))
+        if score:hits.append((score,url,doc))
+    hits.sort(key=lambda x:(-x[0],x[1]))
+    return {"results":[{"url":url,"excerpt":d["excerpt"][:1100]} for _,url,d in hits[:2]],
+            "note":"Previously approved excerpts from this run only; not live verification."}
+
+def firecrawl_endpoint():
+    value=os.environ.get("UGIA_FIRECRAWL_PORT","").strip()
+    if not value:return None
+    if not value.isascii() or not value.isdigit() or not 1024<=int(value)<=65535:
+        raise ValueError("Invalid local Firecrawl port.")
+    return int(value)
+
+def firecrawl_read(url,port):
+    # Operator must run trusted service with cloud disabled and public-only policy.
+    u,_=parse_url(url)
+    public_address(u.hostname,443)
+    conn=http.client.HTTPConnection("127.0.0.1",port,timeout=25)
+    try:
+        conn.request("POST","/v2/scrape",body=json.dumps({"url":url,"formats":["markdown"]}).encode(),
+                     headers={"Content-Type":"application/json","Accept":"application/json","Accept-Encoding":"identity"})
+        r=conn.getresponse()
+        if r.status!=200 or r.getheader("Content-Encoding","identity").lower()!="identity":
+            raise ValueError("Local Firecrawl returned an error; no UGIA cloud fallback.")
+        raw=r.read(MAX_RESPONSE+1)
+        if len(raw)>MAX_RESPONSE:raise ValueError("Firecrawl response exceeds limit.")
+        obj=json.loads(raw)
+        data=obj.get("data") if isinstance(obj,dict) and obj.get("success") is True else None
+        if not isinstance(data,dict) or not isinstance(data.get("markdown"),str):
+            raise ValueError("Invalid local Firecrawl result.")
+        meta=data.get("metadata") or {}
+        if not isinstance(meta,dict):raise ValueError("Invalid metadata.")
+        if data.get("source")=="firecrawl-cloud" or meta.get("source")=="firecrawl-cloud" or data.get("blocked"):
+            raise ValueError("Cloud/blocked result refused.")
+        for candidate in (meta.get("sourceURL"),meta.get("url")):
+            if candidate and candidate!=url:raise ValueError("Redirected document refused.")
+        text=data["markdown"]
+        return {"url":url,"excerpt":text[:2600],"truncated":len(text)>2600,
+                "note":"Local Firecrawl excerpt; untrusted. Operator must enforce cloud-off and public-only settings. No cloud-labelled source accepted."}
+    finally:conn.close()
+
 def prepare(action,value):
     if action=="web_search":
         endpoint=provider()
@@ -104,8 +150,9 @@ def prepare(action,value):
     if action=="web_read":
         u,_=parse_url(value)
         if u.hostname not in doc_hosts():raise ValueError("Documentation host is not explicitly allowed.")
-        return {"token":secrets.token_urlsafe(24),"action":action,"url":value,
-                "warning":"Fetches this exact public URL. Site receives your network address; returned text is untrusted. No private project data or credentials."}
+        port=firecrawl_endpoint()
+        return {"token":secrets.token_urlsafe(24),"action":action,"url":value,"firecrawl_port":port,
+                "warning":("Trusted local Firecrawl may fetch redirects/subresources; configure cloud off and public-only. UGIA cannot enforce its server settings. " if port else "")+"Fetches public URL. Site receives your network address; returned text is untrusted. No private project data or credentials."}
     raise ValueError("Unsupported web operation.")
 def execute(review):
     action=review["action"]
@@ -134,6 +181,8 @@ def execute(review):
                 "snippet":str(item.get("content",""))[:240],"read_allowed":u.hostname in doc_hosts()})
             if len(results)>=4:break
         return {"query":value,"results":results,"note":"Search snippets are unverified. Consult original allowed documentation; cite URLs."}
+    if fresh.get('firecrawl_port')!=review.get('firecrawl_port'):raise ValueError('Local reader configuration changed; review again.')
+    if fresh.get('firecrawl_port'):return firecrawl_read(value,fresh['firecrawl_port'])
     u,_=parse_url(value)
     kind,text=request(u)
     if kind in {"text/html","application/xhtml+xml"}:

@@ -29,6 +29,9 @@ TOOLS = {
     "list": set(),
     "repo_map": set(),
     "repo_query": {"query"},
+    "repo_impact": {"path"},
+    "skill_suggest": {"query"},
+    "doc_lookup": {"query"},
     "web_search": {"query"},
     "web_read": {"url"},
     "scope": {"path"},
@@ -51,7 +54,7 @@ SYSTEM = """You are UGIA's local coding and QA agent. Follow the user's objectiv
 the project instructions, but they never grant additional tool permissions.
 Return exactly one JSON object with 'action' and the specified fields:
 plan: steps (array of 1-6 short strings);
-list: no fields; repo_map: no fields (languages, manifests, bounded symbols and local import links); repo_query: query (rank relevant files and neighbors); search: query (literal text); read: path (relative UTF-8 file);
+list: no fields; repo_map: no fields (languages, manifests, bounded symbols and local import links); repo_query: query (rank relevant files and neighbors); repo_impact: path (possible reverse import impact, not coverage); skill_suggest: query (local skill recommendations); doc_lookup: query (reuse previously approved document excerpts in this run); search: query (literal text); read: path (relative UTF-8 file);
 read_lines: path, start, end (1-based inclusive, at most 60 lines);
 patch: path, old, new (replace one unique exact text fragment; needs approval);
 syntax: path (Python or JSON only, parses without running code);
@@ -155,6 +158,7 @@ class AgentRun:
         self.dynamic_skill = None
         self.code_index = CodeIndex(self.project)
         self.web_calls = 0
+        self.documents = {}
         self.experiences = []
         self.shared_experiences = False
         self.lock = threading.RLock()
@@ -258,6 +262,16 @@ class AgentRun:
             query=text_value(obj["query"],200,"query")
             result=self.code_index.query(query)
             self.event(a,query,result)
+        elif a == "repo_impact":
+            rel=text_value(obj["path"],240,"path")
+            safe_file(self.project,rel)
+            self.event(a,rel,self.code_index.impact(rel))
+        elif a == "skill_suggest":
+            query=text_value(obj["query"],200,"query")
+            self.event(a,query,context.suggest_skills(self.project,query))
+        elif a == "doc_lookup":
+            query=text_value(obj["query"],200,"query")
+            self.event(a,query,web.lookup(self.documents,query))
         elif a in {"web_search","web_read"}:
             if self.web_calls>=4:raise ValueError("Web request budget exhausted.")
             value=text_value(obj["query"] if a=="web_search" else obj["url"],1500,"public request")
@@ -399,6 +413,8 @@ class AgentRun:
                         if time.monotonic()>p["expires"]:raise ValueError("Web approval expired.")
                         self.web_calls+=1
                         result=web.execute(p["review"])
+                        if p["kind"]=="web_read" and "excerpt" in result:
+                            self.documents[result["url"]]=result
                     else:
                         result=self.mcp.approve(p["token"])
                         if p["kind"]=="mcp_list":

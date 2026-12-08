@@ -1,4 +1,4 @@
-param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0)
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
@@ -32,6 +32,7 @@ $env:LLAMA_API_KEY=$env:UGIA_LLM_API_KEY
 $env:UGIA_KV_DISK='0'; $env:UGIA_KV_FINGERPRINT=''
 $env:UGIA_AGENT_CACHE=if ($NoAgentCache) {'0'} else {'1'}
 $perfArgs=''
+if ($ExperimentalNgram) {$perfArgs+=' --spec-type ngram-simple'; Write-Warning 'Experimental ngram decoding; measure correctness and performance. Restart without flag to disable.'}
 if ($Threads -gt 0) {$perfArgs+=" --threads $Threads"}
 if ($BatchThreads -gt 0) {$perfArgs+=" --threads-batch $BatchThreads"}
 if ($BatchSize -gt 0) {$perfArgs+=" --batch-size $BatchSize"}

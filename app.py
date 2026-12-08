@@ -1,5 +1,5 @@
 """Local-only prototype. Python 3.10+; no third-party dependencies."""
-import json, os, sqlite3, urllib.request, urllib.error, uuid, time
+import json, os, sqlite3, urllib.request, urllib.error, uuid, time, threading
 from pathlib import Path
 from attachments import prepare, MAX_FILE, MAX_FILES
 from edits import Plans
@@ -17,6 +17,7 @@ from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
 from skill_engine import SkillReviews, preview as skill_preview
+from work_engine import WorkQueue, team_objective
 from agent_runtime import FINAL, select_project
 import execution_engine as execution
 from contextlib import contextmanager
@@ -40,6 +41,8 @@ CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
 EXPERIENCES=Experiences(DATA/'agent-experiences.sqlite3')
 DOCUMENTS=Documents(DATA/'agent-documents.sqlite3')
 SKILLS=SkillReviews(DATA/'agent-skill-reviews.sqlite3')
+WORK=WorkQueue(DATA/'agent-work.sqlite3')
+WORK_LOCK=threading.RLock()
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 AGENT_CACHE=bool(API_KEY) and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
@@ -214,6 +217,45 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path in ('/api/work/list','/api/work/enqueue','/api/work/start','/api/work/round','/api/work/cancel','/api/work/interrupt','/api/work/delete'):
+                project=select_project(ROOT,x.get('project'))
+                if path=='/api/work/list':return self.respond(200,WORK.list(project))
+                if x.get('consent') is not True:raise ValueError('Explicit local work consent required.')
+                with WORK_LOCK:
+                    if path=='/api/work/enqueue':
+                        return self.respond(201,WORK.enqueue(project,x.get('source'),x.get('event_id'),x.get('objective')))
+                    ident=x.get('work_id')
+                    if path=='/api/work/delete':return self.respond(200,WORK.delete(project,ident))
+                    if path=='/api/work/start':
+                        item=WORK.claim(project,ident)
+                        view=None
+                        try:
+                            view=TEAMS.start(ROOT,x.get('project'),team_objective(item),2,'auto')
+                            item=WORK.bind(project,ident,view['id'])
+                        except Exception:
+                            if view is not None:
+                                try:TEAMS.get(view['id']).cancel()
+                                except ValueError:pass
+                            current=WORK.get(project,ident)
+                            if current['state']=='running':WORK.finish(project,ident,'failed',current['team_id'])
+                            raise
+                        return self.respond(200,{'item':item,'team':view})
+                    item=WORK.get(project,ident)
+                    if path=='/api/work/cancel' and item['state']=='queued':
+                        return self.respond(200,{'item':WORK.finish(project,ident,'cancelled')})
+                    if item['state']!='running':raise ValueError('Work is not running.')
+                    if path=='/api/work/interrupt':
+                        if item['team_id']:
+                            try:TEAMS.get(item['team_id'])
+                            except ValueError:pass
+                            else:raise ValueError('Team still exists; use cancel instead.')
+                        return self.respond(200,{'item':WORK.finish(project,ident,'interrupted',item['team_id'])})
+                    if not item['team_id']:raise ValueError('No bound team; explicitly mark interrupted.')
+                    team=TEAMS.get(item['team_id'])
+                    view=team.cancel() if path=='/api/work/cancel' else team_round(team)
+                    if view['state'] in ('finished','failed','cancelled'):
+                        item=WORK.finish(project,ident,view['state'],team.id,view['metrics'])
+                    return self.respond(200,{'item':item,'team':view})
             if path in ('/api/skills/catalog','/api/skills/preview','/api/skills/approve','/api/skills/revoke'):
                 project=select_project(ROOT,x.get('project'))
                 if path=='/api/skills/catalog':return self.respond(200,SKILLS.catalog(project,x.get('query','')))

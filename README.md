@@ -106,3 +106,7 @@ Reviewed per-project excerpts, local SQLite, SHA-256, freshness limits and offli
 ## 0.16 — Skill Intelligence
 
 Local stack hints, skill ranking, exact text review and SHA-256 pins, optional strict single-agent mode. See [SKILL-ENGINE.md](SKILL-ENGINE.md). No automated installs or security certification. Fixed API project-route shadowing.
+
+## 0.17 — controlled event work queue
+
+Explicit local event intake, deduplication, persistent work states and read-only adaptive team execution via CLI. See [WORK-ENGINE.md](WORK-ENGINE.md). No webhook, automatic remote actions or write-capable worktree agent.

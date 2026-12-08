@@ -38,3 +38,5 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 0.15: reviewed persistent per-project public document excerpts, explicit save/retrieval, bounded lexical ranking and provenance/freshness. No full-document graph or semantic retrieval yet. Next 0.16 advanced local skill management and reviewed integrity checks. Real hardware/external integration tests, isolated worktrees, event queue, MTP and advanced learning remain pending.
 
 0.16: local skill discovery, stack-aware ranking, review pins and opt-in strict dynamic skill loading; API regression fix. Remote registry/install, team-wide strict mode, reviewed reference/script bundles and real model tests remain pending. Next 0.17 event work items with local queue and explicit execution authorization.
+
+0.17 foundation: operator-reviewed local event queue with deduplication, single running work item, read-only team execution and explicit interruption recovery. Remote authenticated ingestion, isolated write worktrees and PR publication remain pending. Next: safe measured speculative decoding and MTP feasibility.

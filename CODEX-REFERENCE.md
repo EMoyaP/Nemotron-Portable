@@ -15,3 +15,7 @@ Prefer proven upstream components where their API, license, offline behavior, se
 
 
 0.22.3 reviewed `codex-rs/apply-patch/src/lib.rs` at the pinned upstream revision: parser, verified invocation, change representation and applied delta are distinct. UGIA continues its independent single-file prepare/review/apply implementation with a content precondition for manual edits. Evaluate actual upstream multi-file patch reuse after sandbox and compatibility tests; no upstream code copied in this revision.
+
+
+## Reuse-first rule (0.22.4)
+Prefer actual upstream modules, executable interfaces or maintained libraries before equivalent custom functionality. Document pinned interface, license, dependencies, security acceptance and measured benefit. Implement adapter glue or missing capabilities only. Do not equate inspiration with reuse. Fixed-fixture native Codex sandbox adapter now available for source-checkout acceptance; see CODEX-SANDBOX.md. No host terminal enabled. Next actual binary acceptance and Responses API compatibility with pinned llama.cpp, before adopting upstream agent harness.

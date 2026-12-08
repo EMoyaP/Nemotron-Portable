@@ -57,3 +57,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.2 Windows CI 48159758202 succeeded. 0.22.3 adds manual editor regression fixtures for stale writes, creation, approval and CRLF. New CI and interactive target validation pending. No new model.
+
+
+0.22.3 Windows CI 48160537195 and Docker CI 48160537190 passed. 0.22.4 adds eight simulated native-sandbox probe regression tests; actual upstream executable and Windows isolation not yet verified. No terminal release or security certification.

@@ -185,3 +185,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 ## 0.22.3 — integrated manual code editor
 
 0.22.2 Windows CI passed. Edit and create UTF-8 files from explorer, explicit diff review, stale-file checks at proposal and approval, hardlink rejection. No model needed. See WORKSPACE.md. CI pending.
+
+
+## 0.22.4 — Codex sandbox acceptance
+0.22.3 Windows/Docker CI passed. Operator-only probe uses independently provisioned native Codex sandbox. No custom sandbox, no bundled binary, no arbitrary host execution. See CODEX-SANDBOX.md. CI pending.

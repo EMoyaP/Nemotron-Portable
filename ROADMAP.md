@@ -83,3 +83,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.2 Windows CI 48159758202 passed. 0.22.3 adds manual editor and digest-bound review, extending the existing edit engine. Next reviewed terminal/process execution, upstream Codex compatibility experiment and sandbox evaluation, then optional native reuse. Actual Windows UI/model acceptance pending.
+
+
+0.22.3 Windows CI 48160537195 and Docker CI 48160537190 passed. 0.22.4 adds native Codex sandbox acceptance probe and formal reuse-first rule. Next actual Codex binary acceptance in disposable Windows, llama.cpp Responses API contract checks and app-server compatibility before terminal integration. Existing Docker and local agent baseline unchanged.

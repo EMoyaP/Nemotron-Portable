@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.22.1
+AppVersion=0.22.2
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -23,6 +23,8 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 [Files]
 Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\workspace_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\explorer_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\CODEX-REFERENCE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\chat_store.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "pick-workspace.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\WORKSPACE.md"; DestDir: "{app}"; Flags: ignoreversion

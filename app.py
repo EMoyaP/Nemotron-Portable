@@ -16,6 +16,7 @@ from agent_team import Teams, free_ram
 from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
+import explorer_engine as explorer
 from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
@@ -224,6 +225,11 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
+            if path in ('/api/explorer/list','/api/explorer/search','/api/explorer/preview'):
+                project=WORKSPACES.resolve(x.get('project'))
+                if path=='/api/explorer/list':return self.respond(200,explorer.listing(project,x.get('directory','')))
+                if path=='/api/explorer/search':return self.respond(200,explorer.search(project,x.get('query')))
+                return self.respond(200,explorer.preview(project,x.get('path')))
             if path=='/api/workspaces/pick':
                 return self.respond(200,WORKSPACES.pick(x.get('consent'),x.get('remember',False),x.get('recent')))
             if path=='/api/workspaces/forget':

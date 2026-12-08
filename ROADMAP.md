@@ -77,3 +77,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.0 CI 48157999464: 212/213 tests successful, temporary-root fixture error; installer/frontend validation skipped. 0.22.1 corrects fixture and implements optional persistent recents, stable external workspace IDs, scoped chat storage and legacy migration. Native folder reauthorization required each session. Next file explorer, reviewed terminal/host execution, preview, optional Git delivery and existing acceptance gates.
+
+
+0.22.1 Windows CI 48158847246 passed. 0.22.2 adds bounded explorer and pins a Codex upstream architecture evaluation (CODEX-REFERENCE.md). Prioritize editor, reviewed terminal/process permissions, optional Codex harness compatibility experiment, native search and Windows sandbox; preserve offline Qwen4 and compare with baseline. Actual target and CI pending.

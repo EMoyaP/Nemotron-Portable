@@ -51,3 +51,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.0 Windows CI 48157999464 failed one of 213 tests (temporary root registry mismatch). 0.22.1 corrects fixture and adds recent folder and chat scope tests. New CI pending; actual Windows interactive and target model acceptance still open.
+
+
+0.22.1 Windows CI 48158847246 succeeded. 0.22.2 adds filesystem explorer fixtures; CI and interactive Windows acceptance pending. Upstream Codex integration not yet validated. No new model.

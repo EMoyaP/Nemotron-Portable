@@ -1,0 +1,14 @@
+# Codex upstream evaluation and integration roadmap
+
+Reviewed upstream: https://github.com/openai/codex/tree/6f5a69928844c06c5b5d48c710336edbd9ac12c9
+License: Apache-2.0 (upstream LICENSE verified). No upstream source copied or Rust binary bundled in 0.22.2. Independent Python/JS implementation inspired by architectural separation. Before importing code or building binaries, pin revision, audit dependencies and licenses, preserve copyright/license/NOTICE and mark modifications where required. Do not equate public harness with proprietary models or desktop/cloud services.
+
+| Upstream component (pinned tree) | Observed pattern | UGIA action |
+| --- | --- | --- |
+| codex-rs/file-search/src/lib.rs | Ignore-aware walker, ranked matching, session updates and cancellation | 0.22.2 bounded literal path search; evaluate native search as optional accelerator and proper scoped ignore handling |
+| codex-rs/exec-server/README.md | Separate file and process RPC, handles, bounded streams | 0.22.2 separate explorer endpoints; next editor, terminal streaming, cancellation and scoped process permissions |
+| codex-rs/app-server/README.md | Typed protocol, approval IDs, request cancellation, session interfaces | Adopt lifecycle/event IDs, interruption, explicit reviews, durable sessions and separate frontend |
+| codex-rs/model-provider-info/src/lib.rs | Configurable providers, local OSS routes using Responses API | Evaluate optional Codex harness locally against pinned llama.cpp/Qwen4; actual API/tool/schema compatibility required |
+| Windows sandbox (referenced by app-server) | OS-specific enforcement, not a path-check substitute | Evaluate supported Windows isolation and security tests before enabling host commands |
+
+Prefer proven upstream components where their API, license, offline behavior, security, package cost and target benchmark justify reuse. No unconditional fork or additional LLM. Codex local-provider support does not prove compatibility with the current llama.cpp Chat Completions setup; test Responses API, tool calls, cancellation, local-only traffic and quality before selecting an alternate harness. Keep present engine as baseline. No cloud auth, automatic downloads or model replacement by default. Priority: editor and reviewed terminal; then app-server adapter proof of concept, native search, and Windows sandbox validation. No throughput/quality claims without actual measurements.

@@ -175,3 +175,8 @@ Native Windows folder selection and session-authorized external project IDs, dir
 ## 0.22.1 — recent folders and scoped chat
 
 Optional local recent folders with native reauthorization, stable path-based project IDs, separate chat histories, legacy history migration and objective checkpoints. Corrects 0.22.0 temporary-root test fixture. See [WORKSPACE.md](WORKSPACE.md). CI pending.
+
+
+## 0.22.2 — local explorer and Codex reference
+
+0.22.1 Windows CI verified successful. New bounded read-only explorer, literal path search and line-numbered preview. Select files for existing chat/reviewed edits. See WORKSPACE.md and CODEX-REFERENCE.md. No imported upstream binaries or dependencies. New CI pending.

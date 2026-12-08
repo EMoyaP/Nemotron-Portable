@@ -130,3 +130,8 @@ Real Linux Docker smoke workflow for Python, Node.js and Go, positive/negative c
 ## 0.20.2 — container acceptance phase 2
 
 Node TAP reporter correction, Rust real build/test smoke fixtures, .NET 10 real build/negative compile fixtures and offline empty NuGet feed fallback. See [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). New CI results required. No model or training changes.
+
+
+## 0.20.3 — container acceptance phase 3
+
+0.20.2 CI verified successful for Windows and the five Docker families. Added C/C++ CMake real smoke fixtures with build, passing/failing CTest, expected compiler failure and no-tests rejection. See [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). New CI results required; Maven and package-based .NET tests remain pending. No new model or runtime dependency.

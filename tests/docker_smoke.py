@@ -96,12 +96,35 @@ def run(family,root):
         execute("dotnet-build")
         write(root,{"Sample.cs":"public static class Sample { public static int Double(int x) => \"invalid\"; }\n"})
         execute("dotnet-build",False,"CS0029")
+    elif family=="cmake":
+        cmakelists="""cmake_minimum_required(VERSION 3.16)
+project(ugia_smoke LANGUAGES C CXX)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+enable_testing()
+add_executable(ugia_c sample.c)
+add_executable(ugia_cpp sample.cpp)
+add_test(NAME ugia_c COMMAND ugia_c)
+add_test(NAME ugia_cpp COMMAND ugia_cpp)
+"""
+        write(root,{"CMakeLists.txt":cmakelists,
+            "sample.c":"int main(void) { return 21*2 == 42 ? 0 : 1; }\n",
+            "sample.cpp":"int main() { return 21*2 == 42 ? 0 : 1; }\n"})
+        execute("cmake-build")
+        execute("cmake-test",marker="100% tests passed")
+        write(root,{"sample.cpp":"int main() { return 21*3 == 42 ? 0 : 1; }\n"})
+        execute("cmake-test",False,"50% tests passed")
+        write(root,{"sample.cpp":"#error UGIA_EXPECTED_COMPILE_FAILURE\n"})
+        execute("cmake-build",False,"UGIA_EXPECTED_COMPILE_FAILURE")
+        write(root,{"CMakeLists.txt":cmakelists.replace("add_test(NAME ugia_c COMMAND ugia_c)\n","").replace("add_test(NAME ugia_cpp COMMAND ugia_cpp)\n",""),
+            "sample.cpp":"int main() { return 0; }\n"})
+        execute("cmake-test",False,"No tests were found")
     else:raise ValueError("Unknown smoke family.")
     return rows
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("family",choices=("python","node","go","rust","dotnet"))
+    parser.add_argument("family",choices=("python","node","go","rust","dotnet","cmake"))
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     if args.output.exists():parser.error("Output already exists.")

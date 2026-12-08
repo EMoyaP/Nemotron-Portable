@@ -40,6 +40,10 @@ jobs:
             image: mcr.microsoft.com/dotnet/sdk:10.0
             repository: mcr.microsoft.com/dotnet/sdk
             variable: UGIA_BUILD_DOTNET_IMAGE
+          - family: cmake
+            image: mcr.microsoft.com/devcontainers/cpp:bookworm
+            repository: mcr.microsoft.com/devcontainers/cpp
+            variable: UGIA_BUILD_CMAKE_IMAGE
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

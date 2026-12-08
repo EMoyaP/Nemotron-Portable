@@ -145,3 +145,8 @@ Node TAP reporter correction, Rust real build/test smoke fixtures, .NET 10 real 
 ## 0.20.5 — target Docker acceptance
 
 All seven 0.20.4 Linux Docker families and Windows CI verified successful. New explicitly approved offline source-checkout target report for the same fixed fixtures, with blocked/failed/passed outcomes and strict full-matrix flags. See [BUILD-ENGINE.md](BUILD-ENGINE.md). No actual Lenovo/Windows Docker validation yet, no new model or automatic downloads.
+
+
+## 0.21.0 — Worktree foundation
+
+Operator-only CLI creates detached Git worktrees at an exact base, inspects isolated tracked changes and refuses unsafe cleanup. See [WORKTREE-ENGINE.md](WORKTREE-ENGINE.md). No agent write integration, automatic merge or new model; actual CI pending.

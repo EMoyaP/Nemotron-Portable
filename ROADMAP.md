@@ -59,3 +59,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.20.4 verified all seven Linux Docker family jobs (48135143469) and Windows CI (48135143652). 0.20.5 adds an offline target Docker acceptance harness and report, with explicit approval and no downloads. Actual Windows Docker/WSL execution and model tests on the Lenovo still required. Next: review new CI, collect target report, continue isolated worktrees, exact recovery, security and comparative evaluations. Original release gates retained.
+
+
+0.20.5 Windows CI 48142840831 and seven Linux Docker family jobs 48142841041 passed. 0.21.0 adds operator-controlled detached worktree creation, review and clean-only removal with actual local Git regression tests. Current teams remain read-only; next reviewed agent writes, conflict handling and recovery. Windows/Lenovo Docker and model acceptance remains required. No change to release gates.

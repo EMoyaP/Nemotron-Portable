@@ -33,3 +33,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.20.4 all seven Linux Docker smoke family jobs and Windows validation/installer succeeded (48135143469, 48135143652). 0.20.5 adds an explicitly authorized offline target Docker acceptance report from source checkout; see BUILD-ENGINE.md. Do not mark the Windows/Lenovo acceptance gate passed from Linux CI or mocked Windows tests. Confirm actual backend separately if WSL2 is required; report is not backend attestation. Model, artifact export, security/recovery and competitor gates remain unchanged.
+
+
+0.20.5 Windows CI 48142840831 and Linux Docker CI 48142841041 succeeded. 0.21.0 adds real local Git fixture tests for worktree foundations; does not yet satisfy the isolated concurrent agent writes or recovery gate. See WORKTREE-ENGINE.md.

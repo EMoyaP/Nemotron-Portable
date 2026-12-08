@@ -70,3 +70,7 @@ Read-only specialist teams share Qwen4; adaptive 1–2 inference slots, 2–5 sp
 ## Security & Execution / Context foundations · 0.9.0
 
 Optional reviewed local Docker Python test execution (preinstalled pinned image, no network/host fallback), path-scoped instructions and bounded skill loading, explicit SQLite checkpoints. See [EXECUTION-CONTEXT.md](EXECUTION-CONTEXT.md). Actual Docker and Qwen4 validation pending; no arbitrary terminal or write-capable parallel agents.
+
+## Code Intelligence & Web Knowledge · 0.10.0
+
+New empty-project creation, 12/24/48-step budget, expanded text-language support, bounded lexical code graph with local import links, optional individually reviewed public SearXNG search and documentation reading. See [CODE-WEB-ENGINE.md](CODE-WEB-ENGINE.md). Offline by default; no universal build/SDK or arbitrary terminal. No model or Python dependency added.

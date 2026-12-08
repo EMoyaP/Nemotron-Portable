@@ -89,12 +89,12 @@ class Specialist(AgentRun):
         messages=super().prompt()
         messages[0]["content"]+=(
             "\nREAD-ONLY SPECIALIST: allowed actions are plan, list, search, read, "
-            "read_lines, repo_map, syntax, scope, skills, load_skill, finish. No edits, MCP or commands."
+            "read_lines, repo_map, repo_query, syntax, scope, skills, load_skill, finish. No edits, MCP, web or commands."
             "Report concise findings with file paths/line numbers and uncertainty.")
         return messages
     def execute(self,obj):
         if not isinstance(obj,dict) or obj.get("action") not in {
-                "plan","list","search","read","read_lines","repo_map","syntax","scope","skills","load_skill","finish"}:
+                "plan","list","search","read","read_lines","repo_map","repo_query","syntax","scope","skills","load_skill","finish"}:
             raise ValueError("Specialists have read-only tools.")
         return super().execute(obj)
 

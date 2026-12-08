@@ -20,3 +20,5 @@ Phase 0.8: bounded read-only teams and coordinator, one shared model, adaptive 1
 Phase 0.9: optional isolated Python unittest runner, approvals and manifest binding, simple scoped instructions and dynamic skill loading, explicit restart checkpoints. Next: real isolation validation, richer context/LSP, worktree conflict handling, exact resume, remote MCP/OAuth opt-in and representative benchmarks before 1.0. No claim of completed roadmap.
 
 Evaluation foundation: record model-reported token counts, round time and sequential/adaptive comparison driver; manual acceptance and real performance measurements remain pending.
+
+Phase 0.10: bounded code intelligence (Python AST and multilang heuristics, lexical retrieval + local imports), empty-project creation, expanded file allowlist, adjustable step budget, optional reviewed web search/documentation via SearXNG. Tree-sitter/LSP, real multi-stack execution profiles, exact session resume, write-capable agents and remote MCP remain pending. Web is disabled unless explicitly configured; real model/Internet validation pending.

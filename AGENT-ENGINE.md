@@ -24,3 +24,7 @@ Tests exercise the runtime with simulated inference and tools; they do not prove
 ## 0.9 update
 
 The agent supports `test` (approved isolated Python unittest only), `scope`, `skills`, `load_skill` and explicit checkpoint storage. See [EXECUTION-CONTEXT.md](EXECUTION-CONTEXT.md) for restrictions; this is not a general shell or exact persistent run resumption.
+
+## 0.10 update
+
+Use explicit empty-project creation and up to 48 steps (default 12); repo_query, expanded text extensions, web_search/web_read with per-request approval. See [CODE-WEB-ENGINE.md](CODE-WEB-ENGINE.md). No new execution permissions for specialists.

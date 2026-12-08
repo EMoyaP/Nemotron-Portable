@@ -6,7 +6,8 @@ from edits import Plans
 import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
-from agent_runtime import Agents, project_list
+from agent_runtime import Agents, project_list, create_project
+import web_knowledge as web
 from agent_team import Teams, free_ram
 from checkpoint_engine import Checkpoints
 import execution_engine as execution
@@ -122,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':not web.enabled(),'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
         if path=='/api/chats':
             with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
             return self.respond(200,rows)
@@ -190,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     with team.lock:result=team.view()
                 return self.respond(200,result)
+            if path=='/api/agent/create-project':
+                return self.respond(201,create_project(ROOT,x.get('name')))
             if path=='/api/agent/start':
                 return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):

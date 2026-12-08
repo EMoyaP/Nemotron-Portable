@@ -32,3 +32,7 @@ Acceptance is functional equivalence on representative tasks, not claimed model 
 Implemented first isolated runner (requires preinstalled local Docker and approved image digest), simple path scope/skill discovery, explicit SQLite checkpoint recovery into new tasks. Kept shared-model read-only teams. Pending: native Docker execution tests, full Git worktree workflow and sandboxed terminal, exact resume, tree-sitter/LSP, HTTP/OAuth, throughput-based tuning, actual Qwen4 benchmarks. No upstream code copied.
 
 Evaluation starter now records usage/time from actual local requests and provides an explicit comparison driver. This is not a measured benchmark result.
+
+## 0.10 progress
+
+Aider-inspired bounded repo map and lexical retrieval with deterministic local import links, expanded language support and optional public documentation lookup via explicitly configured SearXNG. No upstream code bundled. Full AST/LSP beyond Python, isolated multi-stack build/test and benchmarks remain pending.

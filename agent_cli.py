@@ -16,7 +16,8 @@ def main():
     parser.add_argument("objective",nargs="?")
     parser.add_argument("--project",default=".")
     parser.add_argument("--skill",default="")
-    parser.add_argument("--steps",type=int,default=12)
+    parser.add_argument("--steps",type=int,choices=range(2,49),default=12)
+    parser.add_argument("--new-project",help="Explicitly create an empty local project before running")
     parser.add_argument("--projects",action="store_true")
     parser.add_argument("--team",type=int,choices=range(2,6))
     parser.add_argument("--sequential",action="store_true")
@@ -24,6 +25,10 @@ def main():
     args=parser.parse_args()
     if args.projects:
         print(json.dumps(call("projects"),ensure_ascii=False,indent=2)); return
+    if args.new_project:
+        args.project=call("create-project",{"name":args.new_project})["project"]
+        print("Created project:",args.project)
+        if not args.objective:return
     if not args.objective: parser.error("Provide an objective.")
     if args.team:
         run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"count":args.team,"mode":"sequential" if args.sequential else "auto"},"team")

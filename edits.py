@@ -2,7 +2,8 @@
 import difflib, hashlib, os, re, secrets, tempfile, threading, time
 from pathlib import Path, PureWindowsPath
 MAX_BYTES=64*1024
-ALLOWED=set("txt md rst csv tsv json xml yaml yml py js ts tsx jsx html css java kt c cpp h sql sh ps1 ini toml".split())
+ALLOWED=set("txt md rst csv tsv json xml yaml yml py pyi js mjs cjs ts tsx jsx html css scss java kt kts c cc cpp cxx h hpp sql sh ps1 ini toml cs fs fsx csproj fsproj sln go mod sum rs swift dart php rb lua r scala vue svelte gradle properties proto graphql gql ex exs zig hs lock".split())
+KNOWN_TEXT_NAMES={"Dockerfile","Makefile","Gemfile","Rakefile","Podfile","Procfile","LICENSE","README"}
 def target(root, relative):
     if not isinstance(relative,str) or not relative or len(relative)>240:
         raise ValueError("Ruta no válida.")
@@ -13,7 +14,7 @@ def target(root, relative):
         raise ValueError("Ruta no permitida.")
     if any(p.lower() in ("node_modules","venv","__pycache__") for p in parts):
         raise ValueError("Carpeta no permitida.")
-    if Path(relative).suffix.lower().lstrip(".") not in ALLOWED:
+    if Path(relative).suffix.lower().lstrip(".") not in ALLOWED and Path(relative).name not in KNOWN_TEXT_NAMES:
         raise ValueError("Solo se permiten archivos de texto y código.")
     root=Path(root).resolve()
     p=root

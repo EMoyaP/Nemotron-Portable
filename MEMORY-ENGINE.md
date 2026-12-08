@@ -36,3 +36,7 @@ This is session/prefix caching, not live paged attention from SSD during each ge
 References:
 - https://github.com/ggml-org/llama.cpp/blob/b12973/tools/server/README.md
 - https://github.com/MiniMax-AI/MFlashKV
+
+## 0.6.0 update
+
+The expert cache is independent of KV snapshots. Snapshot identity now includes the actual expert launch profile and flags; see [MOE-ENGINE.md](MOE-ENGINE.md).

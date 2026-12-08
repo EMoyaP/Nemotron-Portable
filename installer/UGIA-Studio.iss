@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.5.0
+AppVersion=0.6.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -36,6 +36,9 @@ Source: "..\ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bootstrap.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "launch.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "moe-profile.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "..\MOE-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\tests\test_moe_profile.ps1"; DestDir: "{app}\tests"; Flags: ignoreversion
 Source: "requirements.txt"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\INSTALAR-UGIA-STUDIO.cmd"; DestDir: "{app}"; Flags: ignoreversion
 

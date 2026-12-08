@@ -54,3 +54,7 @@ The QA / Claude Code panel reads project skills, general rules and CLAUDE.md. A 
 ## Memory Engine · 0.5.0
 
 The Windows launcher enables native llama.cpp prompt reuse and bounded SSD snapshots for plain text Chat. Optional Q8 KV cache. No direct MFlashKV port, additional models or packages. See [MEMORY-ENGINE.md](MEMORY-ENGINE.md) for privacy, configuration, limits, and hardware validation.
+
+## Expert Engine · 0.6.0
+
+The Windows launcher now selects a native MoE expert cache on compatible NVIDIA/CUDA systems, using CPU-resident experts, a bounded GPU cache and mmap/lazy reads of supported tensors. Auto uses measured free VRAM, with fallback to Stable on hybrid startup failure. See [MOE-ENGINE.md](MOE-ENGINE.md) for profiles, test procedure and limitations. No new model downloads or licenses. Actual performance remains unvalidated on the Lenovo.

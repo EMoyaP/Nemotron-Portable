@@ -29,6 +29,9 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
             if ($errors) { $errors | Format-List; throw "PowerShell syntax error: $file" }
           }
+      - name: Test MoE profile selection
+        shell: pwsh
+        run: ./tests/test_moe_profile.ps1
       - name: Compile setup
         shell: pwsh
         run: |

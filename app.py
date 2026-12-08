@@ -73,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status()})
+            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
         if path=='/api/chats':
             with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
             return self.respond(200,rows)

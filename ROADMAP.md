@@ -44,3 +44,5 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 0.18 foundation: isolated experimental speculative modes, GGUF MTP candidate inspection and comparable calibration profiles. No automatic activation, no actual hardware MTP validation. Next: measured feedback policy and representative acceptance suite; multimodal generation requires separate approved runtime/model.
 
 0.19: local reviewed empirical strategy recommendation using matched tasks, measured round times and smoothed quality feedback. No autonomous weight training. Next: acceptance candidate and reproducible comparable evaluations; 1.0 release gated by real hardware, external integration and security acceptance.
+
+0.20 acceptance candidate: fixed coding suite, independently staged verifier, balanced comparison protocol. Do not label 1.0 until real runtime, competitor and security acceptance gates in ACCEPTANCE.md pass. 2.0 remains separate optional multimodal work with real resource and model validation required.

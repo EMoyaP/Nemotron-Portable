@@ -1,0 +1,28 @@
+# Acceptance candidate — UGIA Studio 0.20.0 (not 1.0 certification)
+
+The 1.0 milestone requires real acceptance, not only mocked unit tests. This candidate adds a fixed public synthetic Python coding suite with four cases (bug fix, feature, QA data validation, robustness), five independent unittest checks each. Compare UGIA Studio, Claude Code and Codex with the same initial fixtures, task text and verifier image. No external API or paid tokens are invoked by the harness. Run other assistants separately with authorized accounts, only public synthetic data, and record versions and time honestly.
+
+## Protocol
+
+1. Standard local Python and trusted, locally cached immutable Python Docker image (UGIA_TEST_IMAGE); no host execution of candidate code, no automatic pulls. See EXECUTION-CONTEXT.md. Docker Linux engine must be available. Review every verification. No CI assertion of real Docker runtime from mocked tests.
+2. Create a fresh fixture for each system, case and trial, inside the authorized project root for Studio. Example:
+
+    python acceptance_suite.py init bugfix data/projects/benchmark-ugia-bugfix-1
+
+3. Give each assistant exactly TASK.md, same starting candidate.py, no reference solution or oracle, same permitted task budget and correction policy. Start timing when the task is submitted; stop when the assistant reports completion. Record failures/timeouts too. Do not cherry-pick or reveal tests to the model. The suite is public and not a hidden adversarial benchmark.
+4. Verify the resulting candidate.py only; the fixed oracle is staged outside the candidate project, and the isolated read-only snapshot includes only the candidate and trusted tests. No candidate-provided test files, configuration, install or network. Example (replace version/time labels with real values):
+
+    python acceptance_suite.py verify bugfix data/projects/benchmark-ugia-bugfix-1 --system ugia --system-version 0.20.0 --trial 1 --elapsed-seconds 120 --output ugia-bugfix-1.json
+
+The time above is a syntax example, not a measured result. The operator must explicitly approve. Exit 0 plus all five individually reported ok tests, exact count, no timeout/truncation required. Untrusted Python executes within the existing Docker boundary; a malicious candidate could manipulate Python/test output. This suite is for cooperative coding evaluation, not adversarial proof. Manual review required. No claim of perfect sandbox or tamperproof signed reports.
+5. Run all four cases for each system twice (24 total trials for three systems). Use equal resource conditions where applicable; record local vs cloud environment and permission differences in a separate experiment log. Include every trial. Compare individual JSON reports using compare with explicit file list. It rejects mismatched image, suite, oracle, incomplete/duplicate trials and inconsistent passed fields. Outputs per-case passes and median operator elapsed time only for common successful trials. No global performance rank, pricing or parity claim. Scores are based on operator-provided version/time and locally verified test reports, not independently authenticated evidence.
+
+## Remaining 1.0 gates
+
+- Actual Windows install/repair and offline model load on target Lenovo, correct text/vision and shutdown/resource release.
+- Controlled synthetic calibration, representative QA/API/UI tasks and this suite on actual Qwen4; separate competitor trials and quality reviews; use comparable conditions.
+- Actual Docker builds across supported families; artifact export, SDK/dependency setup and regression against real projects.
+- Codebase Memory/Firecrawl interoperability, secure local authentication, process-tree isolation for MCP, permissions, adversarial input review.
+- End-to-end task cancellation, exact resume, data recovery and isolated concurrent writes; no stable release until verified.
+
+CI executes first-party reference implementations against the fixed tests and mocks the candidate-verification orchestration. It does not execute untrusted candidate code, run actual Qwen4 or competitor assistants, or certify Windows installation. Therefore this is version 0.20.0, a 1.0 acceptance candidate, not version 1.0. Multimodal generation remains a separate development milestone and must not be declared completed based on this suite.

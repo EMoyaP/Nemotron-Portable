@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.19.0
+AppVersion=0.20.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -30,6 +30,8 @@ Source: "..\memory_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\performance_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\adaptive_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\learning_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\acceptance_suite.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\ACCEPTANCE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LEARNING-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\calibration_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\gguf_probe.py"; DestDir: "{app}"; Flags: ignoreversion

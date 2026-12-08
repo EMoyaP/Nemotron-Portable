@@ -118,3 +118,7 @@ Explicit text-only single-slot profiles for NgramSimple/NgramMapK and conditiona
 ## 0.19 — measured strategy learning
 
 Opt-in local feedback from completed teams, matched tasks, quality-aware empirical recommendations and deletion. See [LEARNING-ENGINE.md](LEARNING-ENGINE.md). No training or automatic changes.
+
+## 0.20 — acceptance candidate (not 1.0)
+
+Fixed public coding fixtures, independent local Docker oracle staging and comparable operator reports. See [ACCEPTANCE.md](ACCEPTANCE.md). Actual Qwen4/Claude Code/Codex evaluation and stable-release gates remain pending.

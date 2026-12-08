@@ -3,8 +3,8 @@ import argparse
 import json
 import urllib.request
 
-def call(path, body=None):
-    req=urllib.request.Request("http://127.0.0.1:8765/api/agent/"+path,
+def call(path, body=None, namespace='agent'):
+    req=urllib.request.Request("http://127.0.0.1:8765/api/"+namespace+"/"+path,
         data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={"Content-Type":"application/json"})
     class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -18,10 +18,23 @@ def main():
     parser.add_argument("--skill",default="")
     parser.add_argument("--steps",type=int,default=12)
     parser.add_argument("--projects",action="store_true")
+    parser.add_argument("--team",type=int,choices=range(2,6))
+    parser.add_argument("--sequential",action="store_true")
     args=parser.parse_args()
     if args.projects:
         print(json.dumps(call("projects"),ensure_ascii=False,indent=2)); return
     if not args.objective: parser.error("Provide an objective.")
+    if args.team:
+        run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"count":args.team,"mode":"sequential" if args.sequential else "auto"},"team")
+        try:
+            while run["state"] in ("planning","running","synthesis"):
+                run=call("round",{"id":run["id"]},"team")
+                print(run["state"],run["rounds"],run["metrics"])
+            print(json.dumps(run,ensure_ascii=False,indent=2))
+        except (KeyboardInterrupt,EOFError):
+            try:call("cancel",{"id":run["id"]},"team")
+            except Exception:print("No cancellation confirmation; no more rounds submitted.")
+        return
     run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps})
     printed=0
     try:

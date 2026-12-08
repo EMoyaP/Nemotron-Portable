@@ -28,7 +28,7 @@ def projects(root):
     found=[]
     for rel in ["."]+[p.name for p in sorted(root.iterdir(),key=lambda x:x.name)[:300] if p.is_dir() and not p.is_symlink() and not p.name.startswith(".")]:
         p=project(root,rel)
-        if any((p/n).exists() for n in ("CLAUDE.md",".claude",".mcp.json")): found.append(rel)
+        if any((p/n).exists() for n in ("CLAUDE.md","AGENTS.md",".claude",".mcp.json")): found.append(rel)
     return found
 
 def frontmatter(text):
@@ -73,7 +73,7 @@ def inventory(p):
     for name,value in config(p).items():
         typ=value.get("type","stdio" if "command" in value else "unknown")
         servers.append({"name":name,"type":typ,"supported":typ=="stdio","env_keys":sorted(value.get("env",{})) if isinstance(value.get("env",{}),dict) else []})
-    return {"memory":[n for n in ("CLAUDE.md",".claude/CLAUDE.md") if safe(p,n).is_file()],
+    return {"memory":[n for n in ("AGENTS.md","CLAUDE.md",".claude/CLAUDE.md") if safe(p,n).is_file()],
             "skills":skills,"rules":rules,"agents":markdown_files(p,".claude/agents"),
             "commands":markdown_files(p,".claude/commands"),"servers":servers,
             "settings_present":safe(p,".claude/settings.json").is_file()}

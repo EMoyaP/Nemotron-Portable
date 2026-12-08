@@ -13,3 +13,7 @@ The panel imports project .mcp.json entries with command/args/env. The client us
 ## QA acceptance
 
 For Bruno CLI or Playwright, install the authorized local MCP server exposing the relevant tools, then inspect its catalog and approve specific calls. The graph of knowledge can be queried through a compatible stdio MCP server; no graph is included. Direct terminal execution, actual QA framework integration and company SSO are pending. No claim of equivalent quality to Claude Code. Validate with the same test tasks, expected results, real evidence and traceability. The test fixture exercises real stdio JSON-RPC against a local simulated server, not Jira, Zephyr, Confluence, Bruno or Playwright. Run python -m unittest discover -s tests -v.
+
+## 0.8 update
+
+Root AGENTS.md is included by the context builder. Team Engine supports independent read-only specialists, optional selected QA skill, and synthesis. It never automatically launches MCP or writes files. Existing single agent can use approved MCP. Nested scoped instructions, automatic hooks and HTTP/OAuth are still pending.

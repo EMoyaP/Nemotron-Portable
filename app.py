@@ -7,6 +7,7 @@ import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
 from agent_runtime import Agents, project_list
+from agent_team import Teams, free_ram
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -23,6 +24,8 @@ ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
 PLANS=Plans()
 MCP=Approvals()
 AGENTS=Agents()
+TEAMS=Teams()
+PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
 
@@ -54,6 +57,40 @@ def agent_infer(messages):
         result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':messages,'stream':False,'max_tokens':4096,'temperature':0.1,'response_format':{'type':'json_object'}},LLM_PORT)
         return result['choices'][0]['message']['content']
 
+def team_round(team):
+    # Exclusive engine lease for one round, so ordinary chat and agent
+    # operations cannot touch slot 0 while specialists own explicit slots.
+    with MEMORY.lock:
+        slots=local_api('/slots',port=LLM_PORT)
+        if not isinstance(slots,list) or not slots:
+            raise ValueError('Local runtime does not expose inference slots.')
+        ids={s.get('id'):s.get('n_ctx') for s in slots if isinstance(s,dict)}
+        configured=min(PARALLEL_SLOTS,len(slots))
+        if any(type(ids.get(i)) is not int or ids[i]<8192 for i in range(configured)):
+            raise ValueError('Insufficient context per local slot (8192 minimum).')
+        models=local_api('/v1/models',port=LLM_PORT).get('data',[])
+        if not models:raise ValueError('No local model.')
+        if MEMORY.enabled:MEMORY.erase(local_api,LLM_PORT)
+        def invoke(messages,slot):
+            # Template/tokenizer preflight against actual runtime context.
+            prompt=local_api('/apply-template',{'messages':messages},port=LLM_PORT)['prompt']
+            tokens=local_api('/tokenize',{'content':prompt,'add_special':True},port=LLM_PORT)['tokens']
+            remaining=ids[slot]-len(tokens)-256
+            if remaining<256:raise ValueError('Specialist context exceeds slot capacity.')
+            result=local_api('/v1/chat/completions',{
+                'model':models[0]['id'],'messages':messages,'id_slot':slot,
+                'cache_prompt':False,'stream':False,'temperature':0.1,
+                'max_tokens':min(2048,remaining),'response_format':{'type':'json_object'}},port=LLM_PORT)
+            return result['choices'][0]['message']['content']
+        try:return team.round(invoke,configured,free_ram())
+        finally:
+            # Drop active slot state, not persisted chat snapshots. The same
+            # exclusive lease covers all concurrent inference workers.
+            for slot in range(configured):
+                try:local_api('/slots/'+str(slot)+'?action=erase',{},port=LLM_PORT)
+                except Exception:pass
+            MEMORY.active=None
+
 def read_project(relative):
     if not isinstance(relative,str) or not relative or Path(relative).is_absolute(): raise ValueError('Ruta relativa necesaria.')
     root=ROOT.resolve()
@@ -82,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
         if path=='/api/chats':
             with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
             return self.respond(200,rows)
@@ -128,6 +165,15 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path=='/api/team/start':
+                return self.respond(201,TEAMS.start(ROOT,x.get('project'),x.get('objective'),x.get('count',3),x.get('mode','auto'),x.get('skill',''),x.get('references')))
+            if path in ('/api/team/round','/api/team/status','/api/team/cancel'):
+                team=TEAMS.get(x.get('id'))
+                if path=='/api/team/round':result=team_round(team)
+                elif path=='/api/team/cancel':result=team.cancel()
+                else:
+                    with team.lock:result=team.view()
+                return self.respond(200,result)
             if path=='/api/agent/start':
                 return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):

@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.7.0
+AppVersion=0.8.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -28,6 +28,9 @@ Source: "..\claude_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\memory_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\agent_team.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\TEAM-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\RESEARCH-ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_cli.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\AGENT-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\MEMORY-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -40,6 +43,8 @@ Source: "..\INICIAR-UGIA-STUDIO-WINDOWS.cmd"; DestDir: "{app}"; Flags: ignorever
 Source: "bootstrap.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "launch.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "moe-profile.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "parallel-profile.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "..\tests\test_parallel_profile.ps1"; DestDir: "{app}\tests"; Flags: ignoreversion
 Source: "..\MOE-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\tests\test_moe_profile.ps1"; DestDir: "{app}\tests"; Flags: ignoreversion
 Source: "requirements.txt"; DestDir: "{app}\installer"; Flags: ignoreversion

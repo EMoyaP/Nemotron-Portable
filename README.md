@@ -62,3 +62,7 @@ The Windows launcher now selects a native MoE expert cache on compatible NVIDIA/
 ## Agent Engine · 0.7.0
 
 Controlled multi-step local agent with plan, bounded project search/read, syntax checks, reviewed edits and exact-fragment patches and manually approved MCP discovery/calls. Available in **Agente de proyecto** and `agent_cli.py`. Tool results feed back into the model. No general shell or OS sandbox. See [AGENT-ENGINE.md](AGENT-ENGINE.md) for limits, security and validation.
+
+## Team Engine · 0.8.0
+
+Read-only specialist teams share Qwen4; adaptive 1–2 inference slots, 2–5 specialists, coordinator synthesis, lightweight repo map and root AGENTS.md. See [TEAM-ENGINE.md](TEAM-ENGINE.md) and [RESEARCH-ROADMAP.md](RESEARCH-ROADMAP.md). No new dependencies. Actual hardware and model behavior require validation.

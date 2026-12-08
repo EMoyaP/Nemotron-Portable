@@ -15,7 +15,7 @@ jobs:
           python-version: '3.13'
       - name: Python tests
         run: |
-          python -m compileall -q app.py attachments.py edits.py claude_compat.py mcp_compat.py memory_engine.py agent_runtime.py agent_cli.py
+          python -m compileall -q app.py attachments.py edits.py claude_compat.py mcp_compat.py memory_engine.py agent_runtime.py agent_cli.py agent_team.py
           python -m unittest discover -s tests -v
       - name: Validate frontend JavaScript
         run: |
@@ -32,6 +32,9 @@ jobs:
       - name: Test MoE profile selection
         shell: pwsh
         run: ./tests/test_moe_profile.ps1
+      - name: Test parallel profile selection
+        shell: pwsh
+        run: ./tests/test_parallel_profile.ps1
       - name: Compile setup
         shell: pwsh
         run: |

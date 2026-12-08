@@ -14,3 +14,5 @@ No declarar módulos completados hasta superar sus pruebas. Validar en Windows a
 Phase 0.4: project inventory, selected skill context and manually approved MCP stdio implemented. Remaining: scoped rules, autonomous tool loops, remote MCP/OAuth, real QA validation, sandbox.
 
 Phase 0.7: first-party bounded runtime, web/CLI, plan, bounded repository reads/search, Python/JSON syntax checks, approved file replacement/unique-fragment patches and stdio MCP feedback. Next: persistent runs, scoped rules, isolated terminal/test runner, context tokenizer, multi-agent orchestration, real model evaluations. OpenCode/Codex integration remains an alternative to validate, not bundled.
+
+Phase 0.8: bounded read-only teams and coordinator, one shared model, adaptive 1–2 inference permits based on available RAM/configured slots and failures; single-slot fallback, tokenizer preflight, Python repo map, root AGENTS.md. Remaining improvements and research: [RESEARCH-ROADMAP.md](RESEARCH-ROADMAP.md). No sandboxed shell or persistent agent state yet.

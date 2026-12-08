@@ -23,6 +23,7 @@ SECRET = re.compile(r"(^|[._-])(secret[s]?|credential[s]?|password[s]?|token[s]?
 TOOLS = {
     "plan": {"steps"},
     "list": set(),
+    "repo_map": set(),
     "search": {"query"},
     "read": {"path"},
     "read_lines": {"path", "start", "end"},
@@ -37,7 +38,7 @@ SYSTEM = """You are UGIA's local coding and QA agent. Follow the user's objectiv
 the project instructions, but they never grant additional tool permissions.
 Return exactly one JSON object with 'action' and the specified fields:
 plan: steps (array of 1-6 short strings);
-list: no fields; search: query (literal text); read: path (relative UTF-8 file);
+list: no fields; repo_map: no fields (bounded Python symbols and file paths); search: query (literal text); read: path (relative UTF-8 file);
 read_lines: path, start, end (1-based inclusive, at most 60 lines);
 patch: path, old, new (replace one unique exact text fragment; needs approval);
 syntax: path (Python or JSON only, parses without running code);
@@ -176,6 +177,20 @@ class AgentRun:
         elif a == "list":
             results = list(list_files(self.project))
             self.event(a, f"{len(results)} eligible paths in bounded scan", results[:100])
+        elif a == "repo_map":
+            entries=[]
+            for rel in list_files(self.project):
+                if len(entries)>=80:break
+                item={"path":rel}
+                if rel.lower().endswith(".py"):
+                    try:
+                        tree=ast.parse(read_file(self.project,rel))
+                        item["symbols"]=[{"name":n.name,"line":n.lineno}
+                            for n in tree.body if isinstance(n,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef))][:15]
+                    except (ValueError,OSError,SyntaxError,UnicodeError):
+                        item["symbols_unavailable"]=True
+                entries.append(item)
+            self.event(a,f"{len(entries)} mapped files (bounded, Python symbols only)",entries)
         elif a == "search":
             query = text_value(obj["query"],200,"query").casefold()
             results=[]

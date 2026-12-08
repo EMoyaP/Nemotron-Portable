@@ -205,3 +205,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.22.8 — native Codex filesystem/process fixture
 0.22.7 native executable Linux interoperability CI passed. 0.22.8 adds fixed upstream file operations and buffered/streamed process checks to separate isolated CI, not a production terminal. See CODEX-NATIVE-CI.md. New CI pending.
+
+
+## 0.22.9 — model identity and UI foundation
+0.22.8 Windows and native Codex CI passed. Explicit configured model identity across core inference, benchmark and native probe; no silent first-model fallback. Initial navy/turquoise frontend cleanup, collapsible advanced settings, theme and text-size preferences. See MODEL-ARCHITECTURE.md and UI-DESIGN.md. Managed launcher still Qwen4 baseline; live switching and provider adapters pending. New CI pending.

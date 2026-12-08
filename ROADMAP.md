@@ -98,3 +98,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.7 actual native Codex Linux CI 48164401819 passed with synthetic provider. 0.22.8 extends actual executable CI to native fs and command RPCs under external Docker isolation. Next inspect real results, then process lifecycle/cancellation and real Windows sandbox + Qwen4 acceptance; no custom terminal backend, no production permission change.
+
+
+0.22.8 Windows CI 48165131541 and native Codex CI 48165131547 passed (real native filesystem and buffered/streamed process fixtures under external container isolation). Permanent requirements: model independence, reuse-first, clean branded accessible interface. 0.22.9 adds configured model identity and initial frontend cleanup. Next native process lifecycle/cancellation acceptance, provider capabilities/verified model registry and safe reload, right utility panel and actual target validation. No Qwen4 replacement or terminal permission change.

@@ -12,3 +12,6 @@ Bounded stdout JSON lines, event and deadline limits; small synchronous pipe wri
 
 
 0.22.7 adds separate CI using an actual release binary with synthetic provider. The earlier probe remains unchanged and is not a production client. See CODEX-NATIVE-CI.md for release identity and isolation details.
+
+
+0.22.9: --model accepts exact local runtime alias (default qwen4-local for backward-compatible fixed fixture). Other model capabilities are not established. See MODEL-ARCHITECTURE.md.

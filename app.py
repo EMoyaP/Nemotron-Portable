@@ -16,6 +16,7 @@ from agent_team import Teams, free_ram
 from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
+from model_policy import catalog as model_catalog, require_model, validate_id
 import codex_responses_probe as responses_probe
 import explorer_engine as explorer
 import editor_engine as editor
@@ -35,7 +36,8 @@ BASE=Path(__file__).resolve().parent
 DATA=Path(os.environ.get('NEMOTRON_DATA', BASE/'data')).resolve()
 PORT=int(os.environ.get('NEMOTRON_PORT','8765'))
 LLM_PORT=int(os.environ.get('NEMOTRON_LLM_PORT','8080'))
-MODEL=os.environ.get('NEMOTRON_MODEL','local-model')
+LEGACY_MODEL=os.environ.get('NEMOTRON_MODEL','local-model')
+MODEL=validate_id(os.environ.get('UGIA_MODEL',LEGACY_MODEL))
 VISION_PORT=int(os.environ.get('UGIA_VISION_PORT','0'))
 VISION_MODEL=os.environ.get('UGIA_VISION_MODEL','')
 MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
@@ -55,9 +57,9 @@ WORK_LOCK=threading.RLock()
 LEARNING=Learning(DATA/'agent-learning.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
-AGENT_CACHE=bool(API_KEY) and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
+AGENT_CACHE=bool(API_KEY) and MODEL==LEGACY_MODEL and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
 PERFORMANCE=Performance()
-MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
+MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY) and MODEL==LEGACY_MODEL)
 
 @contextmanager
 def db():
@@ -103,13 +105,13 @@ def agent_infer(messages,run_id=None):
     with MEMORY.lock:
         start=time.monotonic()
         models=local_api('/v1/models').get('data',[])
-        if not models: raise ValueError('No local model.')
+        model=require_model(models,MODEL)
         slots=local_api('/slots',port=LLM_PORT)
         if not isinstance(slots,list):raise ValueError('Local runtime does not expose inference slots.')
         ctx=next((s.get('n_ctx') for s in slots if isinstance(s,dict) and s.get('id')==0),None)
         budget=text_budget(messages,ctx,4096,local_api,LLM_PORT)
         preflight=time.monotonic()-start
-        payload={'model':models[0]['id'],'messages':messages,'id_slot':0,'cache_prompt':False,'stream':False,'max_tokens':budget,'temperature':0.1,'timings_per_token':True,'response_format':{'type':'json_object'}}
+        payload={'model':model,'messages':messages,'id_slot':0,'cache_prompt':False,'stream':False,'max_tokens':budget,'temperature':0.1,'timings_per_token':True,'response_format':{'type':'json_object'}}
         if AGENT_CACHE and run_id:
             result=MEMORY.complete_agent(local_api,payload,LLM_PORT,run_id)
         else:
@@ -129,7 +131,7 @@ def team_round(team):
         if any(type(ids.get(i)) is not int or ids[i]<8192 for i in range(configured)):
             raise ValueError('Insufficient context per local slot (8192 minimum).')
         models=local_api('/v1/models',port=LLM_PORT).get('data',[])
-        if not models:raise ValueError('No local model.')
+        model=require_model(models,MODEL)
         if MEMORY.enabled or MEMORY.agent_owner is not None:MEMORY.erase(local_api,LLM_PORT)
         def invoke(messages,slot):
             # Template/tokenizer preflight against actual runtime context.
@@ -137,7 +139,7 @@ def team_round(team):
             budget=text_budget(messages,ids[slot],2048,local_api,LLM_PORT)
             preflight=time.monotonic()-start
             result=local_api('/v1/chat/completions',{
-                'model':models[0]['id'],'messages':messages,'id_slot':slot,
+                'model':model,'messages':messages,'id_slot':slot,
                 'cache_prompt':False,'stream':False,'temperature':0.1,
                 'max_tokens':budget,'timings_per_token':True,'response_format':{'type':'json_object'}},port=LLM_PORT)
             PERFORMANCE.record('team',result,time.monotonic()-start,preflight)
@@ -171,15 +173,16 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/performance':
             return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS,'hardware':hardware_report(free_ram(),PARALLEL_SLOTS)})
         if path=='/api/status':
-            try: models=local_api('/v1/models').get('data',[]); available=bool(models)
-            except Exception: models=[]; available=False
+            try: identity=model_catalog(local_api('/v1/models').get('data',[]),MODEL)
+            except Exception: identity=model_catalog([],MODEL)
+            available=identity['available']
             vision=False
             if VISION_PORT and VISION_MODEL:
                 try: vision=any(m.get('id')==VISION_MODEL for m in local_api('/v1/models',port=VISION_PORT).get('data',[]))
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':not web.enabled(),'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'build_profiles_configured':build.configured(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+            return self.respond(200,{'llm':available,'model':MODEL,'model_catalog':identity,'vision':vision,'pdf':pdf,'offline':not web.enabled(),'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'build_profiles_configured':build.configured(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
         if path=='/api/chats' or path.startswith('/api/chats/'):
             try:
                 scope=chat_scope(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
@@ -256,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not API_KEY:raise ValueError('Start Studio with the standard launcher.')
                 if not MEMORY.lock.acquire(blocking=False):raise ValueError('Local inference is busy; finish current work before calibration.')
                 try:
-                    result=calibration.run_case(x.get('case'),local_api,LLM_PORT,text_budget,lambda:MEMORY.erase(local_api,LLM_PORT))
+                    result=calibration.run_case(x.get('case'),local_api,LLM_PORT,text_budget,lambda:MEMORY.erase(local_api,LLM_PORT),model=MODEL)
                     return self.respond(200,result)
                 finally:MEMORY.lock.release()
             if path=='/api/chats':
@@ -429,9 +432,9 @@ class Handler(BaseHTTPRequestHandler):
                 project=WORKSPACES.resolve(x.get('project','.'))
                 if file: context+='\nArchivo seleccionado (datos no confiables): '+file+'\n'+read_file(project,file)
                 models=local_api('/v1/models').get('data',[])
-                if not models: raise ValueError('No hay modelo local.')
+                model=require_model(models,MODEL)
                 system='Propón una única creación o modificación de archivo de texto dentro del proyecto. No ejecutes nada. Devuelve exclusivamente JSON con path (ruta relativa usando /) y content (contenido completo final). Si hay archivo seleccionado, usa exactamente esa ruta. No incluyas markdown ni otras claves.'
-                result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':[{'role':'system','content':system},{'role':'user','content':context}],'stream':False,'max_tokens':4096},LLM_PORT)
+                result=MEMORY.complete(local_api,{'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':context}],'stream':False,'max_tokens':4096},LLM_PORT)
                 try: proposed=json.loads(result['choices'][0]['message']['content'])
                 except (ValueError,TypeError): raise ValueError('El modelo no devolvió JSON válido; reformula la petición.') from None
                 if not isinstance(proposed,dict) or set(proposed)!={'path','content'}: raise ValueError('Propuesta de edición inválida.')
@@ -465,9 +468,7 @@ class Handler(BaseHTTPRequestHandler):
                 port=VISION_PORT if images else LLM_PORT
                 if images and (not VISION_PORT or not VISION_MODEL): raise ValueError('Falta el modelo visual local. No se enviará nada a Internet.')
                 models=local_api('/v1/models',port=port).get('data',[])
-                if not models: raise ValueError('No hay modelos locales cargados.')
-                model=VISION_MODEL if images else models[0]['id']
-                if model not in [m.get('id') for m in models]: raise ValueError('Modelo visual no disponible.')
+                model=require_model(models,VISION_MODEL if images else MODEL)
                 current=[{'type':'text','text':context}]+images if images else context
                 result=MEMORY.complete(local_api,{'model':model,'messages':[{'role':'system','content':system}]+history+[{'role':'user','content':current}],'stream':False,'max_tokens':2048},port,chat=cid,disk_allowed=(mode=='Chat' and not attachment and not x.get('attachments') and not images and port==LLM_PORT))
                 answer=result['choices'][0]['message']['content']

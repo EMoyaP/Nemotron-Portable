@@ -72,3 +72,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.7 native Linux CI 48164401819 passed (one synthetic Responses request, exact text, zero rejected requests). 0.22.8 adds seven mocked native tools contract tests and actual native fs/process CI with fixed fixtures, external Docker isolation only. New CI pending. No actual model, native host sandbox, production terminal or security certification.
+
+
+0.22.8 Windows CI 48165131541 and native Codex CI 48165131547 passed: five file operations, exit codes 0 and 7, two streamed output events and immediate process cleanup. Not native host sandbox or model certification. 0.22.9 adds six model-policy tests and initial UI changes; new CI and real interactive Windows acceptance pending. Advertised aliases not capability evidence.

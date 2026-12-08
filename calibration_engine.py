@@ -48,17 +48,23 @@ def profile():
     return {k:obj.get(k) for k in ("runtime_tag","runtime","model_hashes","context","slots","moe","gpu_layers",
         "expert_cache_mib","kv_type","threads","batch_threads","batch_size","microbatch","ngram","speculative_mode","draft_tokens","text_only","cpu","gpu")}
 
-def run_case(name,api,port,budget,action_erase):
+def run_case(name,api,port,budget,action_erase,model=None):
     messages,expected=workload(name)
     models=api("/v1/models",port=port).get("data",[])
     slots=api("/slots",port=port)
     if not models or not isinstance(slots,list):raise ValueError("Local model not ready.")
+    from model_policy import advertised_ids, require_model
+    ids=advertised_ids(models)
+    if model is None:
+        if len(ids)!=1:raise ValueError("Explicit benchmark model required.")
+        model=ids[0]
+    model=require_model(models,model)
     ctx=next((s.get("n_ctx") for s in slots if isinstance(s,dict) and s.get("id")==0),None)
     max_tokens=budget(messages,ctx,512,api,port)
     if not action_erase():raise ValueError("Cannot clear benchmark slot.")
     try:
         start=time.monotonic()
-        result=api("/v1/chat/completions",{"model":models[0]["id"],"messages":messages,
+        result=api("/v1/chat/completions",{"model":model,"messages":messages,
             "id_slot":0,"cache_prompt":False,"stream":False,"temperature":0,
             "seed":42,"max_tokens":max_tokens,"timings_per_token":True,
             "response_format":{"type":"json_object"}},port=port)
@@ -70,7 +76,7 @@ def run_case(name,api,port,budget,action_erase):
             "completion_tokens":finite(usage.get("completion_tokens")),
             "prompt_tps":finite(timings.get("prompt_per_second")),
             "decode_tps":finite(timings.get("predicted_per_second")),
-            "slot_context":ctx,"profile":profile(),"model":models[0]["id"],
+            "slot_context":ctx,"profile":profile(),"model":model,
             "logical_cpus":os.cpu_count(),"architecture":platform.machine()}
     finally:
         if not action_erase():raise ValueError("Benchmark slot cleanup failed; restart Studio before comparing.")

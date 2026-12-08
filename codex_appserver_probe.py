@@ -12,6 +12,7 @@ import uuid
 
 from codex_sandbox_probe import UPSTREAM, verify_binary, clean_env
 from worktree_engine import directory
+from model_policy import validate_id
 
 MODEL="qwen4-local"
 PROVIDER="ugia_local"
@@ -25,9 +26,10 @@ def provider_url(port):
     if type(port) is not int or not 1<=port<=65535:raise ValueError("Invalid local port.")
     return "http://127.0.0.1:"+str(port)+"/v1"
 
-def config_text(port,context):
+def config_text(port,context,model=MODEL):
+    model=validate_id(model)
     if type(context) is not int or not 8192<=context<=32768:raise ValueError("Use measured slot context, 8192–32768.")
-    return f'''model = "{MODEL}"
+    return f'''model = "{model}"
 model_provider = "{PROVIDER}"
 model_context_window = {context}
 approval_policy = "never"
@@ -103,7 +105,8 @@ class Stdio:
         return self.proc.poll() is not None and not self.reader.is_alive()
 
 class Session:
-    def __init__(self,transport,seconds=180):
+    def __init__(self,transport,seconds=180,model=MODEL):
+        self.model=validate_id(model)
         self.transport=transport
         self.deadline=time.monotonic()+seconds
         self.serial=0
@@ -152,7 +155,7 @@ class Session:
             raise ValueError("App Server identity or private CODEX_HOME mismatch.")
         self.transport.send({"method":"initialized"})
         c=self.request("config/read",{"cwd":str(workspace),"includeLayers":False}).get("config",{})
-        expected={"model":MODEL,"model_provider":PROVIDER,"model_context_window":context,
+        expected={"model":self.model,"model_provider":PROVIDER,"model_context_window":context,
                   "approval_policy":"never","sandbox_mode":"read-only","web_search":"disabled"}
         if not isinstance(c,dict) or any(c.get(k)!=v for k,v in expected.items()):
             raise ValueError("Effective configuration mismatch; no thread started.")
@@ -164,14 +167,14 @@ class Session:
         if c.get("analytics",{}).get("enabled") is not False:
             raise ValueError("Analytics disabled state not confirmed.")
         return {"user_agent":r["userAgent"][:200],"platform_os":r.get("platformOs"),
-                "provider":PROVIDER,"model":MODEL}
+                "provider":PROVIDER,"model":self.model}
     def start_thread(self,workspace):
-        r=self.request("thread/start",{"model":MODEL,"modelProvider":PROVIDER,"cwd":str(workspace),
+        r=self.request("thread/start",{"model":self.model,"modelProvider":PROVIDER,"cwd":str(workspace),
             "approvalPolicy":"never","sandbox":"read-only","ephemeral":True,"environments":[],
             "baseInstructions":"Return the exact fixed fixture answer. Do not call tools or access files."})
         sandbox=r.get("sandbox",{})
         thread=r.get("thread",{})
-        if (r.get("model")!=MODEL or r.get("modelProvider")!=PROVIDER or
+        if (r.get("model")!=self.model or r.get("modelProvider")!=PROVIDER or
             Path(r.get("cwd","")).resolve()!=workspace or r.get("approvalPolicy")!="never" or
             sandbox.get("type")!="readOnly" or sandbox.get("networkAccess") is not False or
             not isinstance(thread.get("id"),str) or not thread["id"]):
@@ -191,10 +194,11 @@ class Session:
             raise ValueError("Unexpected fixed fixture answer.")
         return {"exact_text":True}
 
-def assess(binary,digest,area,port,context,key,approved=False,run_turn=False,transport_factory=Stdio):
+def assess(binary,digest,area,port,context,key,approved=False,run_turn=False,transport_factory=Stdio,model=MODEL):
     if approved is not True:raise ValueError("Confirm disposable offline host and fixed fixtures.")
     if not isinstance(key,str) or not key or len(key)>4096:raise ValueError("Dedicated local model API key required.")
-    config=config_text(port,context)
+    model=validate_id(model)
+    config=config_text(port,context,model)
     exe=verify_binary(binary,digest)
     root=directory(area)
     if root==Path.home().resolve() or root==Path(root.anchor):raise ValueError("Use dedicated acceptance directory.")
@@ -204,7 +208,7 @@ def assess(binary,digest,area,port,context,key,approved=False,run_turn=False,tra
     home=folder/"codex-home";home.mkdir()
     (home/"config.toml").write_text(config,encoding="utf-8")
     env=clean_env(home);env[KEY_ENV]=key
-    report={"schema":1,"upstream_reference":UPSTREAM,"binary_sha256":digest,"model":MODEL,
+    report={"schema":1,"upstream_reference":UPSTREAM,"binary_sha256":digest,"model":model,
             "provider":PROVIDER,"fixture_directory":str(folder),"status":"blocked",
             "checks":[],"fixed_turn_requested":run_turn,"cleanup_confirmed":False,
             "production_enabled":False,"sandbox_certified":False}
@@ -214,7 +218,7 @@ def assess(binary,digest,area,port,context,key,approved=False,run_turn=False,tra
     try:
         verify_binary(exe,digest)
         transport=transport_factory([str(exe),"app-server","--listen","stdio://","--strict-config"],workspace,env)
-        session=Session(transport)
+        session=Session(transport,model=model)
         stage="initialize_and_config"
         info=session.handshake(home,workspace,port,context)
         report["checks"].append({"name":stage,"status":"passed",**info})
@@ -245,6 +249,7 @@ def main():
     parser.add_argument("--acceptance-directory",required=True,type=Path)
     parser.add_argument("--port",type=int,default=8080)
     parser.add_argument("--context",type=int,required=True)
+    parser.add_argument("--model",default=MODEL,help="Exact configured local alias.")
     parser.add_argument("--approve-fixed-fixtures",action="store_true")
     parser.add_argument("--confirm-disposable-offline-host",action="store_true")
     parser.add_argument("--run-fixed-turn",action="store_true")
@@ -253,7 +258,7 @@ def main():
     if not (args.approve_fixed_fixtures and args.confirm_disposable_offline_host):
         parser.error("Use a disposable host with externally enforced no external network; explicit consent required.")
     key=getpass.getpass("Dedicated local llama.cpp API key: ")
-    report=assess(args.codex,args.sha256,args.acceptance_directory,args.port,args.context,key,True,args.run_fixed_turn)
+    report=assess(args.codex,args.sha256,args.acceptance_directory,args.port,args.context,key,True,args.run_fixed_turn,model=args.model)
     text=json.dumps(report,ensure_ascii=True,indent=2)
     if args.output:
         with args.output.open("x",encoding="utf-8") as out:out.write(text+"\n")

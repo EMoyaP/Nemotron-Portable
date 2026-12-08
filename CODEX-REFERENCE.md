@@ -31,3 +31,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.22.7 native CI passed: official 0.169.0 App Server completed a synthetic local turn (run 48164401819). 0.22.8 extends real-executable CI to native filesystem and process RPCs, using container external isolation only. No replacement filesystem or command execution engine added. Production and native Windows sandbox acceptance pending.
+
+
+0.22.8 native filesystem/process CI 48165131547 passed. 0.22.9 decouples configured model alias from probe fixture, keeping native Codex provider config and existing inference baseline. Model independence and reuse-first are permanent; future provider registry and native lifecycle checks remain open.

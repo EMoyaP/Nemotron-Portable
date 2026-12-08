@@ -7,6 +7,7 @@ on:
       - 'codex_native_ci.py'
       - 'codex_native_tools_ci.py'
       - 'codex_appserver_probe.py'
+      - 'model_policy.py'
       - 'codex_sandbox_probe.py'
   workflow_dispatch:
 permissions:
@@ -38,7 +39,7 @@ jobs:
                   shutil.copyfileobj(source,target)
           pathlib.Path(sys.argv[2]).chmod(0o555)
           PY
-          cp codex_native_ci.py codex_native_tools_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
+          cp model_policy.py codex_native_ci.py codex_native_tools_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
           chmod -R a+rX "$RUNNER_TEMP/ugia-codex-input"
       - name: Provision CI-only Python image
         shell: bash

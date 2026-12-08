@@ -32,12 +32,14 @@ def target(root, relative):
 
 def snapshot(p):
     if not p.exists(): return None,""
-    if not p.is_file() or p.stat().st_size>MAX_BYTES: raise ValueError("Archivo no válido o mayor de 64 KiB.")
+    if not p.is_file() or p.stat(follow_symlinks=False).st_nlink!=1 or p.stat().st_size>MAX_BYTES: raise ValueError("Archivo no válido o mayor de 64 KiB.")
     raw=p.read_bytes()
     if len(raw)>MAX_BYTES: raise ValueError("Archivo demasiado grande.")
     try: content=raw.decode("utf-8")
     except UnicodeError: raise ValueError("El archivo debe ser UTF-8.") from None
     return hashlib.sha256(raw).hexdigest(),content
+
+UNSPECIFIED=object()
 
 class Plans:
     def __init__(self):
@@ -45,12 +47,14 @@ class Plans:
     def _prune(self):
         now=time.monotonic()
         self.pending={k:v for k,v in self.pending.items() if v["expires"]>now}
-    def propose(self,root,relative,content,expected_path=None):
+    def propose(self,root,relative,content,expected_path=None,expected_digest=UNSPECIFIED):
         if not isinstance(content,str) or "\x00" in content or len(content.encode("utf-8"))>MAX_BYTES:
             raise ValueError("Contenido de texto no válido o demasiado grande.")
         if expected_path and relative!=expected_path:
             raise ValueError("El modelo debe editar exactamente el archivo seleccionado.")
         p=target(root,relative);digest,old=snapshot(p)
+        if expected_digest is not UNSPECIFIED and digest!=expected_digest:
+            raise ValueError("El archivo cambió desde que se abrió; vuelve a cargarlo antes de editar.")
         if old==content and digest is not None: raise ValueError("No se ha propuesto ningún cambio.")
         diff="".join(difflib.unified_diff(old.splitlines(True),content.splitlines(True),fromfile="antes/"+relative,tofile="después/"+relative))
         token=secrets.token_urlsafe(32)

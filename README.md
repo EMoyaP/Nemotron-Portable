@@ -180,3 +180,8 @@ Optional local recent folders with native reauthorization, stable path-based pro
 ## 0.22.2 — local explorer and Codex reference
 
 0.22.1 Windows CI verified successful. New bounded read-only explorer, literal path search and line-numbered preview. Select files for existing chat/reviewed edits. See WORKSPACE.md and CODEX-REFERENCE.md. No imported upstream binaries or dependencies. New CI pending.
+
+
+## 0.22.3 — integrated manual code editor
+
+0.22.2 Windows CI passed. Edit and create UTF-8 files from explorer, explicit diff review, stale-file checks at proposal and approval, hardlink rejection. No model needed. See WORKSPACE.md. CI pending.

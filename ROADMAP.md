@@ -80,3 +80,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.1 Windows CI 48158847246 passed. 0.22.2 adds bounded explorer and pins a Codex upstream architecture evaluation (CODEX-REFERENCE.md). Prioritize editor, reviewed terminal/process permissions, optional Codex harness compatibility experiment, native search and Windows sandbox; preserve offline Qwen4 and compare with baseline. Actual target and CI pending.
+
+
+0.22.2 Windows CI 48159758202 passed. 0.22.3 adds manual editor and digest-bound review, extending the existing edit engine. Next reviewed terminal/process execution, upstream Codex compatibility experiment and sandbox evaluation, then optional native reuse. Actual Windows UI/model acceptance pending.

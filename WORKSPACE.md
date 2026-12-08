@@ -17,3 +17,8 @@ Chats are scoped by workspace ID for list/read/create/message/delete; existing h
 ## 0.22.2 — file explorer
 
 Browse folders on demand, literal name/path search, read-only UTF-8 previews with line numbers, select an eligible file for existing chat or reviewed editing. No inference for browsing. Limits: 4,000 scanned entries, 200 listed/80 search results, 24 levels and 64 KiB per preview. Partial results marked; hidden, known secret names, generated directories, links and hardlinks excluded. These filters do not detect confidential content. No Git required, no gitignore/fuzzy search yet, no manual editor or terminal yet. Request sequence suppresses stale UI results; server scans bounded but not cancellable. See CODEX-REFERENCE.md for upstream evaluation. Native UI acceptance pending.
+
+
+## 0.22.3 — manual code editor
+
+Open an eligible file from the explorer or create a new relative file. Edit UTF-8 text, review the diff, approve explicitly. Tab inserts four spaces; Ctrl+S prepares review rather than silently saving. Existing paths are immutable in the editor. The original SHA-256 (or null for creation) is checked during proposal; the existing approval engine verifies bytes again before atomic replacement. Shared edit snapshots reject hardlinks. CRLF and LF files supported; mixed/CR-only line endings are refused by this UI. Closing a dirty editor prompts for discard. No inference, network, new dependency or Git required. Still limited to 64 KiB and eligible text paths; no syntax highlighting, LSP, automatic save, file rename/delete or persistent drafts. The concurrent-filesystem race limitations of the existing engine remain; not an OS sandbox. CI and interactive UI acceptance pending.

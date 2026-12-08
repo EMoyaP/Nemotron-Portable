@@ -54,3 +54,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.1 Windows CI 48158847246 succeeded. 0.22.2 adds filesystem explorer fixtures; CI and interactive Windows acceptance pending. Upstream Codex integration not yet validated. No new model.
+
+
+0.22.2 Windows CI 48159758202 succeeded. 0.22.3 adds manual editor regression fixtures for stale writes, creation, approval and CRLF. New CI and interactive target validation pending. No new model.

@@ -17,6 +17,7 @@ from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
 import explorer_engine as explorer
+import editor_engine as editor
 from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
@@ -225,6 +226,11 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
+            if path=='/api/editor/prepare':
+                project=WORKSPACES.resolve(x.get('project'))
+                if 'original_sha256' not in x:raise ValueError('Falta la huella original del editor.')
+                review=editor.prepare(PLANS,project,x.get('path'),x.get('content'),x['original_sha256'])
+                return self.respond(200,dict(review,workspace=x['project'],workspace_path=str(project)))
             if path in ('/api/explorer/list','/api/explorer/search','/api/explorer/preview'):
                 project=WORKSPACES.resolve(x.get('project'))
                 if path=='/api/explorer/list':return self.respond(200,explorer.listing(project,x.get('directory','')))

@@ -22,6 +22,8 @@ def main():
     parser.add_argument("--projects",action="store_true")
     parser.add_argument("--team",type=int,choices=range(2,6))
     parser.add_argument("--sequential",action="store_true")
+    parser.add_argument("--experience",action="store_true",help="Retrieve reviewed local project lessons")
+    parser.add_argument("--shared-experience",action="store_true",help="Also retrieve explicitly shared lessons; requires --experience")
     parser.add_argument("--checkpoint",action="store_true",help="Save an explicit local checkpoint at end of single-agent run")
     args=parser.parse_args()
     if args.projects:
@@ -44,7 +46,7 @@ def main():
             try:call("cancel",{"id":run["id"]},"team")
             except Exception:print("No cancellation confirmation; no more rounds submitted.")
         return
-    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps})
+    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps,"use_experiences":args.experience,"shared_experiences":args.shared_experience})
     printed=0
     try:
         while run["state"] in ("ready","approval"):

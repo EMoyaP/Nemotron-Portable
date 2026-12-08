@@ -11,6 +11,8 @@ import web_knowledge as web
 import build_engine as build
 from agent_team import Teams, free_ram
 from checkpoint_engine import Checkpoints
+from experience_engine import Experiences
+from agent_runtime import FINAL, select_project
 import execution_engine as execution
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,6 +32,7 @@ MCP=Approvals()
 AGENTS=Agents()
 TEAMS=Teams()
 CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
+EXPERIENCES=Experiences(DATA/'agent-experiences.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
@@ -173,6 +176,22 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path in ('/api/experience/list','/api/experience/save','/api/experience/delete'):
+                project=select_project(ROOT,x.get('project'))
+                shared=x.get('shared',False)
+                if type(shared) is not bool:raise ValueError('Invalid shared scope.')
+                if path=='/api/experience/list':
+                    return self.respond(200,EXPERIENCES.list(project,shared))
+                if x.get('consent') is not True:raise ValueError('Explicit local memory consent required.')
+                if path=='/api/experience/save':
+                    return self.respond(201,EXPERIENCES.save(project,x.get('title'),x.get('lesson'),shared))
+                return self.respond(200,EXPERIENCES.delete(project,x.get('lesson_id'),shared))
+            if path=='/api/experience/rate':
+                if x.get('consent') is not True:raise ValueError('Explicit feedback consent required.')
+                run=AGENTS.get(x.get('id'))
+                with run.lock:
+                    if run.state not in FINAL:raise ValueError('Finish or stop the run before rating.')
+                    return self.respond(200,EXPERIENCES.rate(run.project,x.get('lesson_id'),run.id,x.get('helpful'),{v['id'] for v in run.experiences},run.shared_experiences))
             if path=='/api/checkpoint/save':
                 if x.get('consent') is not True:raise ValueError('Explicit local storage consent required.')
                 run=AGENTS.get(x.get('id'))
@@ -198,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/agent/create-project':
                 return self.respond(201,create_project(ROOT,x.get('name')))
             if path=='/api/agent/start':
-                return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12)))
+                return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12),EXPERIENCES,x.get('use_experiences',False),x.get('shared_experiences',False)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):
                 run=AGENTS.get(x.get('id'))
                 if path=='/api/agent/step': result=run.step(agent_infer)

@@ -78,3 +78,7 @@ New empty-project creation, 12/24/48-step budget, expanded text-language support
 ## Universal Build Engine · 0.11.0
 
 13 fixed build/test recipes across Python, Node.js, Go, Rust, Maven, .NET and CMake; stack detection, local immutable image configuration, offline dependency caches, reviewed isolated execution and actual exit/log feedback. See [BUILD-ENGINE.md](BUILD-ENGINE.md). No automatic SDK/package downloads or artifact export. Real container builds and model performance pending.
+
+## Reviewed Experience Engine · 0.12.0
+
+Opt-in project-scoped local lessons, optional explicitly shared generic lessons, bounded retrieval and human feedback-based ranking. See [EXPERIENCE-ENGINE.md](EXPERIENCE-ENGINE.md). No training, automatic memory extraction or permission changes.

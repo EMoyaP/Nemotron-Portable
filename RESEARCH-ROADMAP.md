@@ -40,3 +40,5 @@ Aider-inspired bounded repo map and lexical retrieval with deterministic local i
 ## 0.11 progress
 
 Universal Build Engine adds reviewed, digest-pinned local Docker recipes for seven toolchain families. Offline caches provisioned by operator. No upstream code copied. CI mocks container commands; actual multistack smoke builds, exact resume, worktrees, remote MCP and real model evaluations remain pending.
+
+0.12 adds opt-in local user-curated experience retrieval and feedback ranking; no automatic learning or upstream code bundled. Validate quality with paired tasks before expanding memory automation.

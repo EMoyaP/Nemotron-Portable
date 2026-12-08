@@ -1,5 +1,6 @@
 """Explicit local checkpoints; restart a fresh run, never restore permissions."""
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import os
 import secrets
@@ -11,14 +12,19 @@ TTL=30*86400
 class Checkpoints:
     def __init__(self,path):
         self.path=Path(path)
+    @contextmanager
     def connect(self):
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_symlink():raise ValueError("Checkpoint database must not be a symlink.")
         c=sqlite3.connect(self.path,timeout=10)
-        c.row_factory=sqlite3.Row
-        c.execute("CREATE TABLE IF NOT EXISTS checkpoints(id TEXT PRIMARY KEY, created INTEGER NOT NULL, project TEXT NOT NULL, payload TEXT NOT NULL)")
-        if os.name!="nt":self.path.chmod(0o600)
-        return c
+        try:
+            c.row_factory=sqlite3.Row
+            with c:
+                c.execute("CREATE TABLE IF NOT EXISTS checkpoints(id TEXT PRIMARY KEY, created INTEGER NOT NULL, project TEXT NOT NULL, payload TEXT NOT NULL)")
+                if os.name!="nt":self.path.chmod(0o600)
+                yield c
+        finally:
+            c.close()
     def save(self,project,objective,plan,events,summary):
         # Deliberately omit raw tool outputs, pending proposals, tokens and credentials.
         # Objective/summary/event paths are user/project data and may still be sensitive.

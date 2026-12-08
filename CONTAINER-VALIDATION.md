@@ -13,3 +13,12 @@ Local reproduction from source with reviewed installed digests and UGIA_BUILD_PY
     python tests/docker_smoke.py python --output python-smoke.json
 
 CI exclusively uses public synthetic fixtures. Results pending workflow verification. Remaining: Rust, Maven, .NET, CMake, actual Windows Docker/WSL, model hardware acceptance, competitor evaluations, security/recovery gates. No 1.0 claim. No second model or training; original roadmap unchanged.
+
+
+## Phase 2 — 0.20.2
+
+Actual 0.20.1 Windows workflow 48133053696: 154/154 tests and installer successful. Linux workflow 48133053932: Python and Go jobs passed all positive/negative checks. Node build and positive test executed successfully, but the smoke checker expected TAP while Node 24 default emitted spec output. Node fixture now explicitly selects TAP; rerun required including negative test.
+
+Added actual Docker smoke fixtures for Rust (offline dependency-free Cargo build, passing and deliberately failing unit tests) and .NET 10 (dependency-free locked restore, successful compilation, and deliberately introduced C# type error). .NET fixture does not test dotnet-test or package-based projects. Empty offline local NuGet feed used only when configured image feed is absent; dependencies still fail closed if not cached. NuGetAudit is disabled for this offline restore; separate authorized vulnerability review required. No package download or network fallback. CI provisioning only, no installed user SDK or extra model.
+
+Remaining: CMake and Maven, .NET test dependencies, external package caches, actual Windows Docker, hardware and security acceptance. New workflow results not yet verified.

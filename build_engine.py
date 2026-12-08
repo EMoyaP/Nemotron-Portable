@@ -26,7 +26,7 @@ NPM='mkdir -p /work/.npm-cache\nif [ -d /opt/ugia/npm-cache ]; then cp -R /opt/u
 GO='export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOCACHE=/work/.go-cache GOMODCACHE=/work/.go-mod-cache GOTMPDIR=/work/.go-tmp\nmkdir -p "$GOMODCACHE" "$GOTMPDIR"\nif [ -d /opt/ugia/go-mod-cache ]; then cp -R /opt/ugia/go-mod-cache/. "$GOMODCACHE/"; fi\n'
 CARGO='export CARGO_HOME=/work/.cargo CARGO_TARGET_DIR=/work/.cargo-target CARGO_NET_OFFLINE=true\nmkdir -p "$CARGO_HOME"\nif [ -d /opt/ugia/cargo-cache ]; then cp -R /opt/ugia/cargo-cache/. "$CARGO_HOME/"; fi\n'
 MAVEN='mkdir -p /work/.m2\nif [ -d /opt/ugia/maven-repo ]; then cp -R /opt/ugia/maven-repo/. /work/.m2/; fi\n'
-DOTNET='export DOTNET_CLI_HOME=/work/.dotnet DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NUGET_PACKAGES=/work/.nuget\n dotnet restore --locked-mode --source /opt/ugia/nuget-feed\n'
+DOTNET='export DOTNET_CLI_HOME=/work/.dotnet DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NUGET_PACKAGES=/work/.nuget\nmkdir -p /work/.empty-nuget-feed\nfeed=/opt/ugia/nuget-feed\nif [ ! -d "$feed" ]; then feed=/work/.empty-nuget-feed; fi\ndotnet restore --locked-mode --source "$feed" -p:NuGetAudit=false\n'
 CMAKE='cmake -S . -B /work/out -DFETCHCONTENT_FULLY_DISCONNECTED=ON\ncmake --build /work/out --parallel 2\n'
 PY='python -m venv /work/.venv\nif [ -f requirements.txt ]; then /work/.venv/bin/python -m pip --disable-pip-version-check install --no-index --only-binary=:all: --find-links=/opt/ugia/wheels --require-hashes -r requirements.txt; fi\n'
 # family, type, required root files, script, dependency cache

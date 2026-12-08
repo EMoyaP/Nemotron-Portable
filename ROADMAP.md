@@ -48,3 +48,5 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 0.20 acceptance candidate: fixed coding suite, independently staged verifier, balanced comparison protocol. Do not label 1.0 until real runtime, competitor and security acceptance gates in ACCEPTANCE.md pass. 2.0 remains separate optional multimodal work with real resource and model validation required.
 
 0.20.0 Windows CI 48130520111 passed 153 tests. 0.20.1 continues original 1.0 gates: real Docker smoke phase 1 (Python/Node/Go), resource lock and Go temp-path fix. No training or second model. Remaining stacks, Windows real runtime, hardware comparison and security/recovery; then 2.0 multimodal.
+
+0.20.1 Windows 154 tests passed; actual Python and Go Docker jobs successful; Node positive test executed but checker format mismatch. 0.20.2 fixes TAP and expands real smoke matrix to Rust build/test and .NET dependency-free compilation. Await actual CI; Maven, CMake and .NET unit test dependency provisioning remain open. Original roadmap retained.

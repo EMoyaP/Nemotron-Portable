@@ -32,6 +32,14 @@ jobs:
             image: golang:1.25-bookworm
             repository: golang
             variable: UGIA_BUILD_GO_IMAGE
+          - family: rust
+            image: rust:1-bookworm
+            repository: rust
+            variable: UGIA_BUILD_RUST_IMAGE
+          - family: dotnet
+            image: mcr.microsoft.com/dotnet/sdk:10.0
+            repository: mcr.microsoft.com/dotnet/sdk
+            variable: UGIA_BUILD_DOTNET_IMAGE
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

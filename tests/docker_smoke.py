@@ -65,7 +65,7 @@ def run(family,root):
         write(root,{"sample.py":"def double(x): return x*3\n"})
         execute("python-unittest",False)
     elif family=="node":
-        pkg={"name":"ugia-smoke","version":"1.0.0","scripts":{"build":"node --check index.js","test":"node --test index.test.js"}}
+        pkg={"name":"ugia-smoke","version":"1.0.0","scripts":{"build":"node --check index.js","test":"node --test --test-reporter=tap index.test.js"}}
         lock={"name":"ugia-smoke","version":"1.0.0","lockfileVersion":3,"requires":True,"packages":{"":{"name":"ugia-smoke","version":"1.0.0"}}}
         write(root,{"package.json":json.dumps(pkg),"package-lock.json":json.dumps(lock),
             "index.js":"exports.double = x => x * 2;\n",
@@ -81,12 +81,27 @@ def run(family,root):
         execute("go-test",marker="ok")
         write(root,{"sample.go":"package smoke\nfunc Double(x int) int { return x*3 }\n"})
         execute("go-test",False,"TestDouble")
+    elif family=="rust":
+        write(root,{"Cargo.toml":'[package]\nname = "ugia-smoke"\nversion = "0.1.0"\nedition = "2021"\n',
+            "Cargo.lock":'version = 4\n\n[[package]]\nname = "ugia-smoke"\nversion = "0.1.0"\n',
+            "src/lib.rs":"pub fn double(x: i32) -> i32 { x*2 }\n#[cfg(test)] mod tests { use super::*; #[test] fn check_double() { assert_eq!(double(21),42); } }\n"})
+        execute("rust-build")
+        execute("rust-test",marker="1 passed; 0 failed")
+        write(root,{"src/lib.rs":"pub fn double(x: i32) -> i32 { x*3 }\n#[cfg(test)] mod tests { use super::*; #[test] fn check_double() { assert_eq!(double(21),42); } }\n"})
+        execute("rust-test",False,"0 passed; 1 failed")
+    elif family=="dotnet":
+        write(root,{"Smoke.csproj":'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Library</OutputType><RestorePackagesWithLockFile>true</RestorePackagesWithLockFile></PropertyGroup></Project>\n',
+            "packages.lock.json":json.dumps({"version":1,"dependencies":{"net10.0":{}}}),
+            "Sample.cs":"public static class Sample { public static int Double(int x) => x*2; }\n"})
+        execute("dotnet-build")
+        write(root,{"Sample.cs":"public static class Sample { public static int Double(int x) => \"invalid\"; }\n"})
+        execute("dotnet-build",False,"CS0029")
     else:raise ValueError("Unknown smoke family.")
     return rows
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("family",choices=("python","node","go"))
+    parser.add_argument("family",choices=("python","node","go","rust","dotnet"))
     parser.add_argument("--output",type=Path,required=True)
     args=parser.parse_args()
     if args.output.exists():parser.error("Output already exists.")

@@ -45,6 +45,11 @@ class BuildTests(unittest.TestCase):
         with e.EXECUTION_LOCK:
             with self.assertRaises(ValueError):b.execute(self.root,{})
             with self.assertRaises(ValueError):e.execute(self.root,{})
+    def test_dotnet_offline_feed(self):
+        script=b.PROFILES["dotnet-build"][3]
+        self.assertIn("/work/.empty-nuget-feed",script)
+        self.assertIn('dotnet restore --locked-mode --source "$feed"',script)
+        self.assertNotIn("https://",script)
     def test_all_recipes(self):
         for profile in b.PROFILES:
             args=b.command(["docker"],IMAGE,"test",self.root,profile)

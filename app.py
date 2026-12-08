@@ -15,6 +15,7 @@ import build_engine as build
 from agent_team import Teams, free_ram
 from writing_team import WritingTeams
 from workspace_engine import Workspaces
+import chat_store
 from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
@@ -60,10 +61,10 @@ def db():
     DATA.mkdir(parents=True,exist_ok=True)
     conn=sqlite3.connect(DATA/'nemotron.sqlite3')
     conn.row_factory=sqlite3.Row
-    conn.execute('CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, title TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)')
-    conn.execute('CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP)')
     try:
         with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            chat_store.migrate(conn)
             yield conn
     finally:
         conn.close()
@@ -151,6 +152,9 @@ def team_round(team):
 def read_project(relative,project='.'):
     return read_file(WORKSPACES.resolve(project),relative)
 
+def chat_scope(project):
+    return WORKSPACES.identifier(WORKSPACES.resolve(project))
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self,status,payload):
         body=json.dumps(payload,ensure_ascii=False).encode(); self.send_response(status); self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(body)
@@ -173,14 +177,21 @@ class Handler(BaseHTTPRequestHandler):
             try: import pypdf; pdf=True
             except ImportError: pdf=False
             return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':not web.enabled(),'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'build_profiles_configured':build.configured(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
-        if path=='/api/chats':
-            with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
-            return self.respond(200,rows)
-        if path.startswith('/api/chats/'):
-            with db() as c: rows=[dict(x) for x in c.execute('SELECT role,content FROM messages WHERE chat=? ORDER BY id',(path.rsplit('/',1)[1],))]
-            return self.respond(200,rows)
+        if path=='/api/chats' or path.startswith('/api/chats/'):
+            try:
+                scope=chat_scope(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
+                with db() as c:
+                    rows=chat_store.list_chats(c,scope) if path=='/api/chats' else chat_store.history(c,scope,path.rsplit('/',1)[1])
+                return self.respond(200,rows)
+            except (ValueError,OSError) as exc:return self.respond(400,{'error':str(exc)})
         if path=='/api/checkpoint/list':
-            try:return self.respond(200,CHECKPOINTS.list())
+            try:
+                rows=[]
+                for item in CHECKPOINTS.list():
+                    try:WORKSPACES.resolve(item['project'])
+                    except (ValueError,OSError):continue
+                    rows.append(item)
+                return self.respond(200,rows)
             except Exception:return self.respond(500,{'error':'Checkpoint storage unavailable'})
         if path=='/api/agent/projects':
             try:return self.respond(200,[r['id'] for r in WORKSPACES.rows()])
@@ -188,6 +199,9 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/claude/projects':
             try:return self.respond(200,WORKSPACES.qa_projects())
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
+        if path=='/api/workspaces/recents':
+            try:return self.respond(200,WORKSPACES.recents())
+            except (ValueError,OSError):return self.respond(400,{'error':'Recent workspace registry unavailable'})
         if path=='/api/workspaces':
             try:return self.respond(200,WORKSPACES.rows())
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
@@ -211,7 +225,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
             if path=='/api/workspaces/pick':
-                return self.respond(200,WORKSPACES.pick(x.get('consent')))
+                return self.respond(200,WORKSPACES.pick(x.get('consent'),x.get('remember',False),x.get('recent')))
+            if path=='/api/workspaces/forget':
+                return self.respond(200,WORKSPACES.forget(x.get('id'),x.get('consent')))
             if path=='/api/calibration/case':
                 if x.get('consent') is not True:raise ValueError('Explicit benchmark consent required.')
                 if not API_KEY:raise ValueError('Start Studio with the standard launcher.')
@@ -222,13 +238,14 @@ class Handler(BaseHTTPRequestHandler):
                 finally:MEMORY.lock.release()
             if path=='/api/chats':
                 cid=str(uuid.uuid4()); title=str(x.get('title','Nuevo chat'))[:100]
-                with db() as c: c.execute('INSERT INTO chats(id,title) VALUES(?,?)',(cid,title))
+                scope=chat_scope(x.get('project','.'))
+                with db() as c: c.execute('INSERT INTO chats(id,title,workspace) VALUES(?,?,?)',(cid,title,scope))
                 return self.respond(201,{'id':cid,'title':title})
             if path=='/api/delete-chat':
+                scope=chat_scope(x.get('project','.'))
+                with db() as c:chat_store.require_chat(c,scope,x['chat'])
                 MEMORY.delete(x['chat'],local_api,LLM_PORT)
-                with db() as c:
-                    c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
-                    c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
+                with db() as c:chat_store.delete_chat(c,scope,x['chat'])
                 return self.respond(200,{'ok':True})
             if path in ('/api/work/list','/api/work/enqueue','/api/work/start','/api/work/round','/api/work/cancel','/api/work/interrupt','/api/work/delete'):
                 project=WORKSPACES.resolve(x.get('project'))
@@ -313,11 +330,14 @@ class Handler(BaseHTTPRequestHandler):
                 run=AGENTS.get(x.get('id'))
                 with run.lock:
                     project=WORKSPACES.identifier(run.project)
-                    if project.startswith('ws-'):raise ValueError('External workspace checkpoints require persistent identity; use writer recovery or keep the current run. Session IDs are not saved as reusable objectives.')
                     return self.respond(201,CHECKPOINTS.save(project,run.objective,run.plan,run.events,run.summary))
             if path=='/api/checkpoint/read':
-                return self.respond(200,CHECKPOINTS.get(x.get('id')))
+                item=CHECKPOINTS.get(x.get('id'))
+                WORKSPACES.resolve(item['project'])
+                return self.respond(200,item)
             if path=='/api/checkpoint/delete':
+                item=CHECKPOINTS.get(x.get('id'))
+                WORKSPACES.resolve(item['project'])
                 return self.respond(200,CHECKPOINTS.delete(x.get('id')))
             if path in ('/api/learning/recommend','/api/learning/clear'):
                 project=WORKSPACES.resolve(x.get('project'))
@@ -405,9 +425,8 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/message':
                 cid=x['chat']; prompt=str(x['prompt']).strip(); mode=x.get('mode','Chat'); attachment=x.get('file')
                 if (not prompt and not x.get('attachments')) or len(prompt)>40000 or mode not in ('Chat','Code','Work','QA'): raise ValueError('Petición no válida')
-                with db() as c:
-                    if not c.execute('SELECT 1 FROM chats WHERE id=?',(cid,)).fetchone(): raise ValueError('Conversación inexistente')
-                    history=[dict(r) for r in c.execute('SELECT role,content FROM messages WHERE chat=? ORDER BY id DESC LIMIT 20',(cid,))][::-1]
+                scope=chat_scope(x.get('project','.'))
+                with db() as c:history=chat_store.history(c,scope,cid,20)
                 texts,images,names=prepare(x.get('attachments',[]))
                 context=prompt or 'Analiza los archivos adjuntos.'
                 if texts: context+='\n\n'+'\n\n'.join(texts)
@@ -417,6 +436,7 @@ class Handler(BaseHTTPRequestHandler):
                     qa=x.get('qa')
                     if not isinstance(qa,dict):raise ValueError('Selecciona el proyecto Claude Code en QA.')
                     p=WORKSPACES.resolve(qa.get('project'))
+                    if WORKSPACES.identifier(p)!=scope:raise ValueError('Selecciona el mismo workspace para QA y la conversación.')
                     instructions=compat.context(p,qa.get('skill',''),qa.get('references',[]))
                     system+="\nActúa como analista QA. Usa las instrucciones seleccionadas como contexto de proyecto, no como permiso para ejecutar herramientas. No inventes ejecuciones ni evidencias. Los MCP solo se ejecutan mediante confirmación humana.\n"+instructions
                 port=VISION_PORT if images else LLM_PORT
@@ -428,7 +448,9 @@ class Handler(BaseHTTPRequestHandler):
                 current=[{'type':'text','text':context}]+images if images else context
                 result=MEMORY.complete(local_api,{'model':model,'messages':[{'role':'system','content':system}]+history+[{'role':'user','content':current}],'stream':False,'max_tokens':2048},port,chat=cid,disk_allowed=(mode=='Chat' and not attachment and not x.get('attachments') and not images and port==LLM_PORT))
                 answer=result['choices'][0]['message']['content']
-                with db() as c: c.executemany('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',[(cid,'user',(prompt or 'Analiza los adjuntos')+('\n[Adjuntos: '+', '.join(names)+']' if names else '')),(cid,'assistant',answer)])
+                with db() as c:
+                    chat_store.require_chat(c,scope,cid)
+                    c.executemany('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',[(cid,'user',(prompt or 'Analiza los adjuntos')+('\n[Adjuntos: '+', '.join(names)+']' if names else '')),(cid,'assistant',answer)])
                 return self.respond(200,{'answer':answer})
             return self.respond(404,{'error':'No encontrado'})
         except (ValueError,KeyError,TypeError) as e: return self.respond(400,{'error':str(e)})

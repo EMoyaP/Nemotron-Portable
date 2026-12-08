@@ -11,6 +11,7 @@ $dialog.Description='UGIA Studio: selecciona una carpeta de desarrollo local de 
 $dialog.ShowNewFolderButton=$true
 try {
     $owner.Show()
+    if ($env:UGIA_PICK_INITIAL -and (Test-Path -LiteralPath $env:UGIA_PICK_INITIAL -PathType Container)) {$dialog.SelectedPath=$env:UGIA_PICK_INITIAL}
     if ($dialog.ShowDialog($owner) -ne [System.Windows.Forms.DialogResult]::OK) {exit 2}
     $path=$dialog.SelectedPath
     $message="Autorizar lectura y propuestas de escritura de UGIA Studio en esta carpeta durante la sesion actual?`n`n$path`n`nCada modificacion requiere aprobacion. No selecciones carpetas sensibles."

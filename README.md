@@ -170,3 +170,8 @@ Operator-only CLI creates detached Git worktrees at an exact base, inspects isol
 ## 0.22.0 — direct local workspaces
 
 Native Windows folder selection and session-authorized external project IDs, direct agent editing without Git, scoped file attachments and edit review. See [WORKSPACE.md](WORKSPACE.md). No unrestricted host shell or persistent recents yet. CI pending.
+
+
+## 0.22.1 — recent folders and scoped chat
+
+Optional local recent folders with native reauthorization, stable path-based project IDs, separate chat histories, legacy history migration and objective checkpoints. Corrects 0.22.0 temporary-root test fixture. See [WORKSPACE.md](WORKSPACE.md). CI pending.

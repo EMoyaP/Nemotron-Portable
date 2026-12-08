@@ -74,3 +74,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git delivery not committed. 0.22.0 prioritizes native local workspace selection and direct coding without Git. Worktrees remain optional. Next persistent recent workspace identity with explicit authorization, workspace-scoped chat history, reviewed terminal/host execution policy, interactive Windows acceptance; then safe Git delivery/reversal and other original gates. No model or hardware change.
+
+
+0.22.0 CI 48157999464: 212/213 tests successful, temporary-root fixture error; installer/frontend validation skipped. 0.22.1 corrects fixture and implements optional persistent recents, stable external workspace IDs, scoped chat storage and legacy migration. Native folder reauthorization required each session. Next file explorer, reviewed terminal/host execution, preview, optional Git delivery and existing acceptance gates.

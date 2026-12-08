@@ -48,3 +48,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.21.3 Windows CI 48155802120 passed. 0.22.0 adds external workspace direct-agent filesystem tests with mocked native folder selection. Actual interactive Windows picker, direct Qwen4 coding on Lenovo and workspace security acceptance still required. Git delivery/reversal remains deferred.
+
+
+0.22.0 Windows CI 48157999464 failed one of 213 tests (temporary root registry mismatch). 0.22.1 corrects fixture and adds recent folder and chat scope tests. New CI pending; actual Windows interactive and target model acceptance still open.

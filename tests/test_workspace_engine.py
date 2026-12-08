@@ -45,6 +45,25 @@ class WorkspaceTests(unittest.TestCase):
     def test_session_id_not_reusable_after_restart(self):
         ident=self.pick(self.project)
         with self.assertRaises(ValueError):Workspaces(self.root,self.data,self.install).resolve(ident)
+    def test_recent_requires_new_native_authorization(self):
+        with patch("workspace_engine.native_pick",return_value=str(self.project)):
+            ident=self.registry.pick(True,True)["id"]
+        fresh=Workspaces(self.root,self.data,self.install)
+        self.assertEqual(fresh.recents(),[{"id":ident,"label":str(self.project)}])
+        with self.assertRaises(ValueError):fresh.resolve(ident)
+        with patch("workspace_engine.native_pick",return_value=str(self.project)) as picker:
+            self.assertEqual(fresh.pick(True,recent=ident)["id"],ident)
+            self.assertEqual(picker.call_args.args[1],self.project)
+        self.assertEqual(fresh.resolve(ident),self.project)
+        fresh.forget(ident,True)
+        self.assertEqual(fresh.recents(),[])
+        self.assertEqual(fresh.resolve(ident),self.project)
+    def test_opt_out_does_not_save_path(self):
+        ident=self.pick(self.project)
+        self.assertFalse((self.data/"workspace-recents.sqlite3").exists())
+        fresh=Workspaces(self.root,self.data,self.install)
+        with patch("workspace_engine.native_pick",return_value=str(self.project)):
+            self.assertEqual(fresh.pick(True)["id"],ident)
     def test_deduplicate(self):
         self.assertEqual(self.pick(self.project),self.pick(self.project))
     def test_protected_folders(self):

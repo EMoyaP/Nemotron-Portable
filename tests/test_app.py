@@ -5,9 +5,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import app
 class TestLocal(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(); self.old=(app.DATA,app.ROOT); app.DATA=Path(self.temp.name); app.ROOT=app.DATA/'projects'; app.ROOT.mkdir()
+        self.temp=tempfile.TemporaryDirectory(); self.old=(app.DATA,app.ROOT,app.WORKSPACES); app.DATA=Path(self.temp.name); app.ROOT=app.DATA/'projects'; app.ROOT.mkdir(); app.WORKSPACES=app.Workspaces(app.ROOT,app.DATA,app.BASE)
     def tearDown(self):
-        app.DATA,app.ROOT=self.old; self.temp.cleanup()
+        app.DATA,app.ROOT,app.WORKSPACES=self.old; self.temp.cleanup()
     def test_db(self):
         with app.db() as c:
             c.execute('INSERT INTO chats(id,title) VALUES(?,?)',('1','Test'))

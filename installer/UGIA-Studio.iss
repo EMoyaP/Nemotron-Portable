@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.15.0
+AppVersion=0.16.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -45,6 +45,8 @@ Source: "..\checkpoint_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\experience_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\EXPERIENCE-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\context_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\skill_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\SKILL-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\code_intelligence.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\web_knowledge.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\document_memory.py"; DestDir: "{app}"; Flags: ignoreversion

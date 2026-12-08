@@ -102,3 +102,7 @@ Local fixed synthetic inference suite, exact output checks, profile metadata, co
 ## 0.15 — persistent public document memory
 
 Reviewed per-project excerpts, local SQLite, SHA-256, freshness limits and offline lexical retrieval. Optional UI library and CLI flags. See [DOCUMENT-MEMORY.md](DOCUMENT-MEMORY.md). No extra dependency or model; no automatic storage or verified speedup.
+
+## 0.16 — Skill Intelligence
+
+Local stack hints, skill ranking, exact text review and SHA-256 pins, optional strict single-agent mode. See [SKILL-ENGINE.md](SKILL-ENGINE.md). No automated installs or security certification. Fixed API project-route shadowing.

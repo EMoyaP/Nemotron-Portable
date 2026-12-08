@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--projects",action="store_true")
     parser.add_argument("--team",type=int,choices=range(2,6))
     parser.add_argument("--sequential",action="store_true")
+    parser.add_argument("--strict-skills",action="store_true",help="Only dynamically load previously reviewed skill text; do not combine with --skill")
     parser.add_argument("--documents",action="store_true",help="Retrieve reviewed public document excerpts from this project")
     parser.add_argument("--review-documents",action="store_true",help="Review and optionally save public excerpts fetched in this run")
     parser.add_argument("--experience",action="store_true",help="Retrieve reviewed local project lessons")
@@ -37,6 +38,7 @@ def main():
     if args.detect_build:
         print(json.dumps(call("detect",{"project":args.project},"build"),ensure_ascii=False,indent=2)); return
     if not args.objective: parser.error("Provide an objective.")
+    if args.team and args.strict_skills:parser.error("--strict-skills currently applies to single-agent mode only.")
     if args.team:
         run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"count":args.team,"mode":"sequential" if args.sequential else "auto"},"team")
         try:
@@ -48,7 +50,7 @@ def main():
             try:call("cancel",{"id":run["id"]},"team")
             except Exception:print("No cancellation confirmation; no more rounds submitted.")
         return
-    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps,"use_experiences":args.experience,"shared_experiences":args.shared_experience,"use_documents":args.documents})
+    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps,"use_experiences":args.experience,"shared_experiences":args.shared_experience,"use_documents":args.documents,"strict_skills":args.strict_skills})
     printed=0
     try:
         while run["state"] in ("ready","approval"):

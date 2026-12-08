@@ -161,6 +161,7 @@ class AgentRun:
         self.web_calls = 0
         self.documents = {}
         self.document_store = None
+        self.skill_reviews = None
         self.experiences = []
         self.shared_experiences = False
         self.lock = threading.RLock()
@@ -181,7 +182,7 @@ class AgentRun:
                  "active_skill":self.dynamic_skill,
                  "scoped_instructions":[v for v in list(self.scopes.values())[-1:]],
                  "test_available":bool(execution.configured_image()),
-                 "web_configured":web.enabled(),"document_memory_enabled":self.document_store is not None,
+                 "web_configured":web.enabled(),"document_memory_enabled":self.document_store is not None,"reviewed_skills_only":self.skill_reviews is not None,
                  "configured_build_profiles":build.configured()}
         dynamic={"step":self.steps,"remaining":self.limit-self.steps+1,
                  "web_requests_remaining":max(0,4-self.web_calls)}
@@ -238,10 +239,14 @@ class AgentRun:
             self.scopes[rel]=result
             self.event(a,rel,result)
         elif a == "skills":
-            self.event(a,"Available skill descriptions",context.skill_catalog(self.project))
+            if self.skill_reviews is None:
+                rows=context.skill_catalog(self.project)
+            else:
+                rows=[{k:r[k] for k in ("path","name","description")} for r in self.skill_reviews.catalog(self.project)["skills"] if r["status"]=="reviewed"]
+            self.event(a,"Available skill descriptions",rows)
         elif a == "load_skill":
             rel=text_value(obj["path"],240,"skill")
-            result=context.load_skill(self.project,rel)
+            result=self.skill_reviews.load(self.project,rel) if self.skill_reviews is not None else context.load_skill(self.project,rel)
             if len(self.instructions)+len(result["instructions"])+sum(len(v["instructions"]) for v in list(self.scopes.values())[-1:])>9000:
                 raise ValueError("Skill exceeds instruction budget.")
             self.dynamic_skill=result
@@ -270,7 +275,12 @@ class AgentRun:
             self.event(a,rel,self.code_index.impact(rel))
         elif a == "skill_suggest":
             query=text_value(obj["query"],200,"query")
-            self.event(a,query,context.suggest_skills(self.project,query))
+            if self.skill_reviews is None:
+                self.event(a,query,context.suggest_skills(self.project,query))
+            else:
+                catalog=self.skill_reviews.catalog(self.project,query)
+                rows=[r for r in catalog["skills"] if r["status"]=="reviewed" and r["score"]>0][:5]
+                self.event(a,query,{"matches":[{k:r[k] for k in ("path","name","description","score")} for r in rows],"technologies":catalog["technologies"],"note":"Reviewed skills only; verify applicability."})
         elif a == "doc_lookup":
             query=text_value(obj["query"],200,"query")
             current=web.lookup(self.documents,query)["results"]
@@ -452,12 +462,15 @@ class Agents:
     def __init__(self):
         self.runs={}
         self.lock=threading.Lock()
-    def start(self,root,project,objective,skill="",references=None,limit=DEFAULT_STEPS,experiences=None,use_experiences=False,shared_experiences=False,document_store=None,use_documents=False):
+    def start(self,root,project,objective,skill="",references=None,limit=DEFAULT_STEPS,experiences=None,use_experiences=False,shared_experiences=False,document_store=None,use_documents=False,skill_reviews=None,strict_skills=False):
         p=select_project(root,project)
         objective=text_value(objective,3000,"objective")
         if type(limit) is not int or not 2<=limit<=MAX_STEPS:
             raise ValueError("Invalid step budget.")
         if not isinstance(skill,str): raise ValueError("Invalid skill.")
+        if type(strict_skills) is not bool:raise ValueError("Invalid skill review mode.")
+        if strict_skills and (skill_reviews is None or skill or references):
+            raise ValueError("Strict mode uses reviewed dynamic skills only; clear the initial skill and references.")
         instructions=compat.context(p,skill,references)
         if len(instructions)>9000:
             raise ValueError("Agent instructions exceed 9000 characters; select a smaller scope.")
@@ -466,6 +479,7 @@ class Agents:
         if type(use_documents) is not bool:raise ValueError("Invalid document memory opt-in.")
         run=AgentRun(p,objective,instructions,limit)
         if use_documents:run.document_store=document_store
+        if strict_skills:run.skill_reviews=skill_reviews
         if use_experiences and experiences is not None:
             run.experiences=experiences.retrieve(p,objective,shared_experiences)
             run.shared_experiences=shared_experiences

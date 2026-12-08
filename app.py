@@ -16,6 +16,7 @@ from agent_team import Teams, free_ram
 from checkpoint_engine import Checkpoints
 from experience_engine import Experiences
 from document_memory import Documents, fingerprint
+from skill_engine import SkillReviews, preview as skill_preview
 from agent_runtime import FINAL, select_project
 import execution_engine as execution
 from contextlib import contextmanager
@@ -38,6 +39,7 @@ TEAMS=Teams()
 CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
 EXPERIENCES=Experiences(DATA/'agent-experiences.sqlite3')
 DOCUMENTS=Documents(DATA/'agent-documents.sqlite3')
+SKILLS=SkillReviews(DATA/'agent-skill-reviews.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 AGENT_CACHE=bool(API_KEY) and os.environ.get('UGIA_AGENT_CACHE','1')=='1'
@@ -212,6 +214,13 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path in ('/api/skills/catalog','/api/skills/preview','/api/skills/approve','/api/skills/revoke'):
+                project=select_project(ROOT,x.get('project'))
+                if path=='/api/skills/catalog':return self.respond(200,SKILLS.catalog(project,x.get('query','')))
+                if path=='/api/skills/preview':return self.respond(200,skill_preview(project,x.get('path')))
+                if x.get('consent') is not True:raise ValueError('Explicit skill review consent required.')
+                if path=='/api/skills/approve':return self.respond(200,SKILLS.approve(project,x.get('path'),x.get('sha256')))
+                return self.respond(200,SKILLS.revoke(project,x.get('path')))
             if path in ('/api/documents/list','/api/documents/read','/api/documents/delete'):
                 project=select_project(ROOT,x.get('project'))
                 if path=='/api/documents/list':return self.respond(200,DOCUMENTS.list(project))
@@ -264,12 +273,11 @@ class Handler(BaseHTTPRequestHandler):
                     with team.lock:result=team.view()
                 return self.respond(200,result)
             if path=='/api/build/detect':
-                from agent_runtime import select_project
                 return self.respond(200,build.detect(select_project(ROOT,x.get('project'))))
             if path=='/api/agent/create-project':
                 return self.respond(201,create_project(ROOT,x.get('name')))
             if path=='/api/agent/start':
-                return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12),EXPERIENCES,x.get('use_experiences',False),x.get('shared_experiences',False),DOCUMENTS,x.get('use_documents',False)))
+                return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12),EXPERIENCES,x.get('use_experiences',False),x.get('shared_experiences',False),DOCUMENTS,x.get('use_documents',False),SKILLS,x.get('strict_skills',False)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):
                 run=AGENTS.get(x.get('id'))
                 if path=='/api/agent/step': result=run.step(lambda messages:agent_infer(messages,run.id))

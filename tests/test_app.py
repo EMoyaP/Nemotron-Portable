@@ -1,4 +1,5 @@
-import tempfile, unittest, os, sys
+import tempfile, unittest, os, sys, json, io
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import app
@@ -32,6 +33,23 @@ class TestLocal(unittest.TestCase):
     def test_truncated_action(self):
         with self.assertRaises(ValueError):app.action_content({"choices":[{"finish_reason":"length","message":{"content":"{}"}}]})
         self.assertEqual(app.action_content({"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}),"{}")
+    def test_project_scoped_http_routes(self):
+        # Exercise the actual POST routing without opening sockets.
+        class Fake:
+            path=""
+            def trusted(self):return True
+            def respond(self,status,payload):return status,payload
+        for route,store_name in (("documents","DOCUMENTS"),("experience","EXPERIENCES"),("skills","SKILLS")):
+            fake=Fake()
+            fake.path="/api/"+route+("/catalog" if route=="skills" else "/list")
+            data=json.dumps({"project":"."}).encode()
+            fake.headers={"Content-Type":"application/json","Content-Length":str(len(data))}
+            fake.rfile=io.BytesIO(data)
+            with patch.object(app,store_name) as store:
+                store.list.return_value=[]
+                store.catalog.return_value={"skills":[]}
+                status,_=app.Handler._do_POST(fake)
+                self.assertEqual(status,200)
     def test_hidden(self):
         (app.ROOT/'.env').write_text('secret')
         with self.assertRaises(ValueError): app.read_project('.env')

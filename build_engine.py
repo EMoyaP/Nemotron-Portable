@@ -15,8 +15,8 @@ MAX_FILES=800
 MAX_BYTES=24*1024*1024
 MAX_FILE=64*1024
 MAX_SCAN=4000
-# Repository + immutable digest; the human operator sets each trusted image.
-IMAGE=re.compile(r"^[a-z0-9][a-z0-9._/-]{0,180}@sha256:[0-9a-f]{64}$")
+# Repository digest or full local content-addressed image ID; operator sets each trusted image.
+IMAGE=re.compile(r"^(?:[a-z0-9][a-z0-9._/-]{0,180}@)?sha256:[0-9a-f]{64}$")
 LOCK=EXECUTION_LOCK
 EXCLUDE_DIRS={"node_modules","venv","__pycache__","dist","build","vendor","target","obj","bin","credentials","secrets","coverage"}
 # Recipes are static application code, never model-provided shell.
@@ -163,8 +163,10 @@ def _execute(project,review):
     if info["exit_code"]!=0 or info["timed_out"] or info["output"].strip()!="linux":
         raise ValueError("Local Linux Docker engine unavailable; no host fallback.")
     inspection=run_bounded(base+["image","inspect","--format","{{.Id}}",review["image"]],15,env)
-    if inspection["exit_code"]!=0 or inspection["timed_out"]:
+    if inspection["exit_code"]!=0 or inspection["timed_out"] or inspection.get("truncated"):
         raise ValueError("Approved image not available locally. No image pulled.")
+    if review["image"].startswith("sha256:") and inspection["output"].strip()!=review["image"]:
+        raise ValueError("Local image ID mismatch; no execution.")
     name="ugia-build-"+secrets.token_hex(12)
     start=time.monotonic()
     with tempfile.TemporaryDirectory(prefix="ugia-build-") as directory:

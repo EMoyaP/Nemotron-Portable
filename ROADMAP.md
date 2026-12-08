@@ -53,3 +53,6 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 
 
 0.20.2 verified Windows workflow 48133583438 and all five Linux Docker family jobs in workflow 48133583585 succeeded. 0.20.3 adds CMake C/C++ positive/negative smoke tests including compiler failure and rejection of empty test suites. Await actual CI; Maven offline plugin/test cache, .NET unit test dependencies, Windows Docker/WSL, actual model/hardware, security/recovery and competitor evaluations remain open. Original 1.0 and 2.0 gates unchanged.
+
+
+0.20.3 all six Linux Docker family jobs in workflow 48134599580 succeeded; check Windows workflow separately. 0.20.4 adds fixed Maven/JUnit and .NET/MSTest offline dependency fixtures and exact local derived image IDs. Await CI before marking real recipes accepted; next Windows Docker/WSL, model/hardware, security/recovery and competitor evaluations. No change to model/training or original release gates.

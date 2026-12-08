@@ -8,6 +8,7 @@ on:
       - agent_runtime.py
       - edits.py
       - tests/docker_smoke.py
+      - tests/fixtures/offline-smoke/**
       - .github/workflows/docker-smoke.yml
   workflow_dispatch:
 permissions:
@@ -44,6 +45,10 @@ jobs:
             image: mcr.microsoft.com/devcontainers/cpp:bookworm
             repository: mcr.microsoft.com/devcontainers/cpp
             variable: UGIA_BUILD_CMAKE_IMAGE
+          - family: maven
+            image: maven:3.9-eclipse-temurin-21
+            repository: maven
+            variable: UGIA_BUILD_MAVEN_IMAGE
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,12 +71,34 @@ jobs:
             echo "UGIA_TEST_IMAGE=$digest" >> "$GITHUB_ENV"
           fi
           echo "Resolved immutable CI image: $digest"
+          echo "UGIA_SMOKE_BASE=$digest" >> "$GITHUB_ENV"
+      - name: Provision fixed public fixture dependencies (CI only)
+        if: matrix.family == 'maven' || matrix.family == 'dotnet'
+        env:
+          SMOKE_FAMILY: ${{ matrix.family }}
+          SMOKE_VAR: ${{ matrix.variable }}
+        run: |
+          set -euo pipefail
+          fixture="tests/fixtures/offline-smoke/$SMOKE_FAMILY"
+          docker build --pull=false --build-arg BASE="$UGIA_SMOKE_BASE" -t ugia-ci-fixture "$fixture"
+          image="$(docker image inspect --format '{{.Id}}' ugia-ci-fixture)"
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "$SMOKE_VAR=$image" >> "$GITHUB_ENV"
+          echo "Local fixture image: $image"
+          if [[ "$SMOKE_FAMILY" == dotnet ]]; then
+            docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --entrypoint cat "$image" /opt/ugia/dotnet-smoke.lock.json > dotnet-smoke.lock.json
+          fi
       - name: Real isolated positive and negative tests
         env:
           SMOKE_FAMILY: ${{ matrix.family }}
-        run: python tests/docker_smoke.py "$SMOKE_FAMILY" --output docker-smoke.json
+        run: |
+          args=()
+          if [[ "$SMOKE_FAMILY" == dotnet ]]; then args+=(--dotnet-lock dotnet-smoke.lock.json); fi
+          python tests/docker_smoke.py "$SMOKE_FAMILY" --output docker-smoke.json "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: docker-smoke-${{ matrix.family }}
-          path: docker-smoke.json
+          path: |
+            docker-smoke.json
+            dotnet-smoke.lock.json
           if-no-files-found: error

@@ -135,3 +135,8 @@ Node TAP reporter correction, Rust real build/test smoke fixtures, .NET 10 real 
 ## 0.20.3 — container acceptance phase 3
 
 0.20.2 CI verified successful for Windows and the five Docker families. Added C/C++ CMake real smoke fixtures with build, passing/failing CTest, expected compiler failure and no-tests rejection. See [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). New CI results required; Maven and package-based .NET tests remain pending. No new model or runtime dependency.
+
+
+## 0.20.4 — container acceptance phase 4
+
+0.20.3 six Linux Docker jobs verified successful. Adds Maven/Java JUnit and package-based .NET MSTest positive/negative smoke tests, with fixed CI-only dependency provisioning and exact local derived image IDs. Studio continues to run builds offline, with no automatic downloads. CI results pending; see [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md).

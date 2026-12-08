@@ -1,6 +1,7 @@
 """Real Docker smoke checks using fixed first-party fixtures and approved local digests."""
 import argparse
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -41,9 +42,15 @@ def write(root,files):
         p.parent.mkdir(parents=True,exist_ok=True)
         p.write_text(value,encoding="utf-8")
 
-def run(family,root):
+FIXTURES=Path(__file__).resolve().parent / "fixtures" / "offline-smoke"
+
+def fixture_files(family):
+    folder=FIXTURES/family
+    return {p.relative_to(folder).as_posix():p.read_text(encoding="utf-8") for p in folder.rglob("*") if p.is_file() and p.name!="Dockerfile"}
+
+def run(family,root,dotnet_lock=None):
     rows=[]
-    def execute(profile,expected=True,marker=None):
+    def execute(profile,expected=True,marker=None,output_regex=None):
         engine=e if profile=="python-unittest" else b
         before={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob("*") if p.is_file()}
         result=engine.execute(root,engine.prepare(root,profile))
@@ -55,6 +62,7 @@ def run(family,root):
         if profile=="python-test" and (result["reported_python_tests"]!=4 or not result["tests_reported_success"]):
             raise AssertionError(result)
         if marker and marker not in result["output"]:raise AssertionError(result)
+        if output_regex and not re.search(output_regex,result["output"]):raise AssertionError(result)
         after={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob("*") if p.is_file()}
         if before!=after:raise AssertionError("Source changed")
         rows.append(result)
@@ -96,6 +104,19 @@ def run(family,root):
         execute("dotnet-build")
         write(root,{"Sample.cs":"public static class Sample { public static int Double(int x) => \"invalid\"; }\n"})
         execute("dotnet-build",False,"CS0029")
+        if dotnet_lock is None:raise ValueError("Supply the lockfile generated during trusted .NET fixture provisioning.")
+        write(root,fixture_files("dotnet"))
+        write(root,{"packages.lock.json":dotnet_lock.read_text(encoding="utf-8")})
+        execute("dotnet-build")
+        execute("dotnet-test",output_regex=r"Failed:\s*0,\s*Passed:\s*1,\s*Skipped:\s*0,\s*Total:\s*1")
+        write(root,{"Sample.cs":(FIXTURES/"dotnet"/"Sample.cs").read_text(encoding="utf-8").replace("21*2","21*3")})
+        execute("dotnet-test",False,output_regex=r"Failed:\s*1,\s*Passed:\s*0,\s*Skipped:\s*0,\s*Total:\s*1")
+    elif family=="maven":
+        write(root,fixture_files("maven"))
+        execute("maven-build")
+        execute("maven-test",marker="Tests run: 1, Failures: 0, Errors: 0, Skipped: 0")
+        write(root,{"src/main/java/org/ugia/Sample.java":"package org.ugia; public class Sample { public static int twice(int n) { return n*3; } }\n"})
+        execute("maven-test",False,"Tests run: 1, Failures: 1, Errors: 0, Skipped: 0")
     elif family=="cmake":
         cmakelists="""cmake_minimum_required(VERSION 3.16)
 project(ugia_smoke LANGUAGES C CXX)
@@ -124,15 +145,17 @@ add_test(NAME ugia_cpp COMMAND ugia_cpp)
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("family",choices=("python","node","go","rust","dotnet","cmake"))
+    parser.add_argument("family",choices=("python","node","go","rust","dotnet","cmake","maven"))
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--dotnet-lock",type=Path,help="Lockfile from the trusted provisioned .NET smoke image.")
     args=parser.parse_args()
+    if args.family=="dotnet" and (args.dotnet_lock is None or not args.dotnet_lock.is_file()):parser.error("Provide --dotnet-lock from provisioning.")
     if args.output.exists():parser.error("Output already exists.")
     image=b.image_for(args.family.upper())
     if not image:parser.error("Set the appropriate approved UGIA_BUILD_*_IMAGE digest.")
     if args.family=="python" and image!=e.configured_image():parser.error("UGIA_TEST_IMAGE must match Python build image.")
     with tempfile.TemporaryDirectory(prefix="ugia-smoke-source-") as directory:
-        rows=run(args.family,Path(directory).resolve())
+        rows=run(args.family,Path(directory).resolve(),args.dotnet_lock)
     with args.output.open("x",encoding="utf-8") as out:
         json.dump({"family":args.family,"image":image,"results":rows},out,indent=2)
 if __name__=="__main__":main()

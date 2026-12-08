@@ -35,3 +35,12 @@ Local reproduction with an explicitly approved and installed UGIA_BUILD_CMAKE_IM
     python tests/docker_smoke.py cmake --output cmake-smoke.json
 
 Remaining: Maven requires a trusted pre-provisioned offline repository containing pinned plugins and test dependencies; .NET package-based unit tests require a trusted local NuGet feed. Windows Docker/WSL, target hardware, external integration and security acceptance remain open. No 1.0 claim.
+
+
+## Phase 4 — 0.20.4
+
+0.20.3 Linux workflow 48134599580: all six family jobs succeeded, including real C/C++ CMake build, passing/failing tests, deliberate compile failure and no-tests rejection. Windows workflow 48134599581 must be checked separately.
+
+Added CI-only fixed synthetic Java 21/Maven/JUnit and .NET 10/MSTest fixtures. Online provisioning runs only for these first-party public fixtures in disposable CI Docker builds; explicit plugin/direct package versions are used, not arbitrary user projects. Maven's local repository is populated by the fixed fixture package lifecycle. NuGet packages and the generated exact restore lockfile are collected in the local derived image. Transitive packages/base tags are not a release-wide reproducible supply-chain lock or security attestation. The actual engine runs the tests with no network, no host fallback and the existing isolation. Full local content-addressed image IDs are now accepted for build profiles, with an explicit identity comparison after inspection; mutable tags and short IDs remain rejected. The legacy Python test image policy is unchanged. No automatic provisioning in Studio. Actual positive/negative results await CI.
+
+Remaining: verify this workflow, reproduce Windows Docker/WSL and target hardware/model evaluations, security/recovery, dependency provenance and comparison gates. No new model or training.

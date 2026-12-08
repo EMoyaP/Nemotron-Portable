@@ -29,6 +29,22 @@ class BuildTests(unittest.TestCase):
     def test_configured_digest_only(self):
         with patch.dict(os.environ,{"UGIA_BUILD_NODE_IMAGE":"node:latest"}):
             self.assertEqual(b.image_for("NODE"),"")
+    def test_full_local_image_id(self):
+        image="sha256:"+"b"*64
+        with patch.dict(os.environ,{"UGIA_BUILD_NODE_IMAGE":image}):
+            self.assertEqual(b.image_for("NODE"),image)
+            self.assertIn(image,b.command(["docker"],image,"test",self.root,"node-build"))
+        for invalid in ("sha256:abc","b"*64,"local:latest","sha256:"+"g"*64):
+            with patch.dict(os.environ,{"UGIA_BUILD_NODE_IMAGE":invalid}):
+                self.assertEqual(b.image_for("NODE"),"")
+    def test_local_image_mismatch_fails_closed(self):
+        image="sha256:"+"b"*64
+        def reply(output):
+            return {"output":output,"exit_code":0,"timed_out":False,"truncated":False}
+        with patch.dict(os.environ,{"UGIA_BUILD_NODE_IMAGE":image}),patch.object(b,"docker_base",return_value=["docker"]),patch.object(b,"run_bounded",side_effect=[reply("linux"),reply("sha256:"+"c"*64)]) as run:
+            with self.assertRaisesRegex(ValueError,"image ID mismatch"):
+                b.execute(self.root,b.prepare(self.root,"node-build"))
+            self.assertEqual(run.call_count,2)
     def test_command_is_fixed(self):
         args=b.command(["docker"],IMAGE,"test",self.root,"node-build")
         for flag in ("--network","none","--pull","never","--read-only","--cap-drop","ALL","--pids-limit","--memory","--user"):

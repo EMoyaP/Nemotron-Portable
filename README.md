@@ -94,3 +94,7 @@ Volatile single-agent KV prefix reuse, native inference metrics and optional CPU
 ## 0.13 — integration foundations and adaptive performance
 
 Shared incremental-parse code index, impact queries, local skill ranking, empirical team concurrency, optional verified Codebase Memory MCP config, optional local Firecrawl reader, in-run document reuse and opt-in ngram speculation. See [INTEGRATIONS-0.13.md](INTEGRATIONS-0.13.md). External integrations require operator setup and live validation; no automatic installations or cloud services.
+
+## 0.14 — hardware calibration
+
+Local fixed synthetic inference suite, exact output checks, profile metadata, comparable report ranking. See [CALIBRATION.md](CALIBRATION.md). No automatic configuration change or claimed measured improvement.

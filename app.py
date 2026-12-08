@@ -8,6 +8,7 @@ from mcp_compat import Approvals
 from memory_engine import MemoryEngine
 from performance_engine import Performance
 from adaptive_engine import hardware_report
+import calibration_engine as calibration
 from agent_runtime import Agents, project_list, create_project, read_file, list_files
 import web_knowledge as web
 import build_engine as build
@@ -191,6 +192,14 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
+            if path=='/api/calibration/case':
+                if x.get('consent') is not True:raise ValueError('Explicit benchmark consent required.')
+                if not API_KEY:raise ValueError('Start Studio with the standard launcher.')
+                if not MEMORY.lock.acquire(blocking=False):raise ValueError('Local inference is busy; finish current work before calibration.')
+                try:
+                    result=calibration.run_case(x.get('case'),local_api,LLM_PORT,text_budget,lambda:MEMORY.erase(local_api,LLM_PORT))
+                    return self.respond(200,result)
+                finally:MEMORY.lock.release()
             if path=='/api/chats':
                 cid=str(uuid.uuid4()); title=str(x.get('title','Nuevo chat'))[:100]
                 with db() as c: c.execute('INSERT INTO chats(id,title) VALUES(?,?)',(cid,title))

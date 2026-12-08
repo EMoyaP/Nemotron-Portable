@@ -14,3 +14,7 @@ Example from Studio directory, stop previous instance first:
 Repeat a representative authorized task several times per profile, alternating order and recording failures. Compare both correctness and full task time. Real Lenovo measurements absent; no invented speedup. Team benchmark compares serial/adaptive within a launched configuration, not identical task plans or cold model load. Single-agent cache has unit coverage for ownership, transitions and failed erase, not real GPU validation. No new model/dependency.
 
 Previous 0.12.1 follow-up CI 48107520326 passed Python and JavaScript but failed PowerShell syntax in bootstrap. Rebuilt repair change from last successful source, preserving model revision and fixing the duplicated script segment. New pipeline must pass before installer acceptance.
+
+## 0.14 calibration
+
+Use [CALIBRATION.md](CALIBRATION.md) for controlled synthetic profile comparisons. This complements the existing team benchmark and 0.13 empirical admission. Actual speed and quality on target hardware still need measurement.

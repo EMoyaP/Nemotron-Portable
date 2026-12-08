@@ -16,6 +16,10 @@ foreach ($file in (@($cfg.shards)+@($cfg.projector))) {if (-not (Test-Path -Lite
 . (Join-Path $PSScriptRoot 'parallel-profile.ps1')
 $freeRamGiB=0
 try {$freeRamGiB=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory/1MB} catch {Write-Warning 'RAM libre no disponible; un slot.'}
+$cpuNames=@()
+$gpuNames=@()
+try {$cpuNames=@(Get-CimInstance Win32_Processor | ForEach-Object {$_.Name})} catch {}
+try {$gpuNames=@(Get-CimInstance Win32_VideoController | ForEach-Object {$_.Name})} catch {}
 $weightBytes=0
 foreach ($file in (@($cfg.shards)+@($cfg.projector))) {$weightBytes+=(Get-Item -LiteralPath (Join-Path $models $file.file)).Length}
 $slots=Get-UGIAParallelSlots -Requested $ParallelAgents -Context $ctx -TotalRamGiB ([double]$cfg.ram_gib) -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB)
@@ -77,6 +81,7 @@ try {
         $env:UGIA_MOE_CACHE_MIB=[string]$chosen.CacheMiB
         $env:UGIA_GPU_LAYERS=[string]$chosen.Layers
         $env:UGIA_PARALLEL_SLOTS=[string]$count
+        $env:UGIA_CALIBRATION_PROFILE=(@{runtime_tag=$cfg.runtime_tag;runtime=$cfg.runtime;model_hashes=@(@($cfg.shards)+@($cfg.projector)|ForEach-Object {$_.sha256});context=$ctx;slots=$count;moe=$chosen.Name;gpu_layers=$chosen.Layers;expert_cache_mib=$chosen.CacheMiB;kv_type=$cacheType;threads=$Threads;batch_threads=$BatchThreads;batch_size=$BatchSize;microbatch=$MicroBatchSize;ngram=[bool]$ExperimentalNgram;cpu=$cpuNames;gpu=$gpuNames}|ConvertTo-Json -Compress -Depth 4)
         $effectiveSlotArgs=if ($count -eq 1) {$slotArgs} else {''}
         $env:UGIA_KV_DISK=if ($effectiveSlotArgs) {'1'} else {'0'}
         $env:UGIA_KV_FINGERPRINT=if ($effectiveSlotArgs) {$baseFingerprint+'|'+$chosen.Args} else {''}

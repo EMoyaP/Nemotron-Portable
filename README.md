@@ -110,3 +110,7 @@ Local stack hints, skill ranking, exact text review and SHA-256 pins, optional s
 ## 0.17 — controlled event work queue
 
 Explicit local event intake, deduplication, persistent work states and read-only adaptive team execution via CLI. See [WORK-ENGINE.md](WORK-ENGINE.md). No webhook, automatic remote actions or write-capable worktree agent.
+
+## 0.18 — speculative decoding experiments
+
+Explicit text-only single-slot profiles for NgramSimple/NgramMapK and conditional MTP; bounded GGUF header preflight, baseline comparison and calibration metadata. See [SPECULATIVE.md](SPECULATIVE.md). Off by default; no real hardware speedup or MTP compatibility claim.

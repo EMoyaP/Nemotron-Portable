@@ -46,7 +46,7 @@ def profile():
     if not isinstance(obj,dict):raise ValueError("Invalid launch profile.")
     # Only non-secret launcher fields, never paths or credentials.
     return {k:obj.get(k) for k in ("runtime_tag","runtime","model_hashes","context","slots","moe","gpu_layers",
-        "expert_cache_mib","kv_type","threads","batch_threads","batch_size","microbatch","ngram","cpu","gpu")}
+        "expert_cache_mib","kv_type","threads","batch_threads","batch_size","microbatch","ngram","speculative_mode","draft_tokens","text_only","cpu","gpu")}
 
 def run_case(name,api,port,budget,action_erase):
     messages,expected=workload(name)
@@ -101,7 +101,7 @@ def compare(reports):
     for s in summaries:
         if not s["eligible"]:raise ValueError("All cases must pass twice with verified launch metadata.")
         p=s["profile"];ref=first["profile"]
-        for k in ("model_hashes","runtime_tag","runtime","cpu","gpu"):
+        for k in ("model_hashes","runtime_tag","runtime","cpu","gpu","text_only"):
             if p.get(k)!=ref.get(k):raise ValueError("Different model/runtime/hardware; compare on the same machine.")
         if s["logical_cpus"]!=first["logical_cpus"] or s["architecture"]!=first["architecture"]:
             raise ValueError("Different CPU configuration.")

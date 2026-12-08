@@ -40,3 +40,5 @@ Maintenance 0.12.2: same-run prefix cache, native metrics and explicit CPU/batch
 0.16: local skill discovery, stack-aware ranking, review pins and opt-in strict dynamic skill loading; API regression fix. Remote registry/install, team-wide strict mode, reviewed reference/script bundles and real model tests remain pending. Next 0.17 event work items with local queue and explicit execution authorization.
 
 0.17 foundation: operator-reviewed local event queue with deduplication, single running work item, read-only team execution and explicit interruption recovery. Remote authenticated ingestion, isolated write worktrees and PR publication remain pending. Next: safe measured speculative decoding and MTP feasibility.
+
+0.18 foundation: isolated experimental speculative modes, GGUF MTP candidate inspection and comparable calibration profiles. No automatic activation, no actual hardware MTP validation. Next: measured feedback policy and representative acceptance suite; multimodal generation requires separate approved runtime/model.

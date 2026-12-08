@@ -18,3 +18,5 @@ Previous 0.12.1 follow-up CI 48107520326 passed Python and JavaScript but failed
 ## 0.14 calibration
 
 Use [CALIBRATION.md](CALIBRATION.md) for controlled synthetic profile comparisons. This complements the existing team benchmark and 0.13 empirical admission. Actual speed and quality on target hardware still need measurement.
+
+0.18: [SPECULATIVE.md](SPECULATIVE.md) documents opt-in text-only experiments and conservative MTP preflight. Compare against same text-only baseline; no measured default change.

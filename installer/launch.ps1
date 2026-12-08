@@ -1,10 +1,23 @@
-param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram)
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram,[switch]$TextOnly,[ValidateSet('Off','NgramSimple','NgramMapK','MTP')][string]$SpeculativeMode='Off',[ValidateRange(1,4)][int]$DraftTokens=2)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
 if ($cfg.schema -ne 2 -or $cfg.runtime_tag -ne 'b12973') {throw 'Ejecuta INSTALAR-UGIA-STUDIO.cmd para migrar a Qwen4.'}
 $selected=$cfg.models|Where-Object {$_.id -eq 'qwen4'}|Select-Object -First 1
 $ctx=if ($PSBoundParameters.ContainsKey('Context')) {$Context} else {[int]$cfg.context}
+if ($ExperimentalNgram) {
+    if ($SpeculativeMode -notin @('Off','NgramSimple')) {throw 'Conflicting speculative modes.'}
+    $SpeculativeMode='NgramSimple'
+    $TextOnly=$true
+    Write-Warning 'Legacy ExperimentalNgram now uses the isolated text-only experiment.'
+}
+if ($SpeculativeMode -ne 'Off' -and -not $TextOnly) {throw 'Experimental speculative decoding requires -TextOnly. Restart normally for vision.'}
+if ($TextOnly) {
+    if ($ParallelAgents -eq 2) {throw 'Text-only experiment requires a single slot.'}
+    $ParallelAgents=1
+    $NoDiskCache=$true
+    $NoAgentCache=$true
+}
  . (Join-Path $PSScriptRoot 'moe-profile.ps1')
 $freeVram=if ($cfg.runtime -eq 'cuda12' -and $MoeProfile -notin @('CPU','Stable') -and $GpuLayers -ne 0) {Get-UGIAFreeVram} else {0}
 $profile=Get-UGIAExpertProfile -Requested $MoeProfile -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers -FreeMiB $freeVram -ExpertCacheMiB $ExpertCacheMiB
@@ -13,6 +26,11 @@ if ($MoeProfile -eq 'Hybrid' -and $profile.Name -ne 'Hybrid') {Write-Warning 'Pe
 if (-not $selected) {throw 'Modelo no instalado.'}
 $models=Join-Path $root 'models';$data=Join-Path $root 'data'
 foreach ($file in (@($cfg.shards)+@($cfg.projector))) {if (-not (Test-Path -LiteralPath (Join-Path $models $file.file))) {throw "Archivo faltante: $($file.file). Repara la instalación."}}
+if ($SpeculativeMode -eq 'MTP') {
+    $shardPaths=@($cfg.shards|ForEach-Object {Join-Path $models $_.file})
+    & $cfg.python (Join-Path $root 'gguf_probe.py') --require-mtp @shardPaths
+    if ($LASTEXITCODE -ne 0) {throw 'MTP head metadata not confirmed. No new model downloaded; restart with -SpeculativeMode Off.'}
+}
 . (Join-Path $PSScriptRoot 'parallel-profile.ps1')
 $freeRamGiB=0
 try {$freeRamGiB=(Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory/1MB} catch {Write-Warning 'RAM libre no disponible; un slot.'}
@@ -26,7 +44,7 @@ $slots=Get-UGIAParallelSlots -Requested $ParallelAgents -Context $ctx -TotalRamG
 if ($ParallelAgents -eq 2 -and $slots -ne 2) {Write-Warning 'Recursos insuficientes para dos slots; usando uno.'}
 $env:NEMOTRON_MODEL='qwen4-local';$env:NEMOTRON_LLM_PORT='8080';$env:NEMOTRON_PORT='8765'
 $env:NEMOTRON_DATA=$data;$env:NEMOTRON_PROJECTS=Join-Path $data 'projects'
-$env:UGIA_VISION_PORT='8080';$env:UGIA_VISION_MODEL='qwen4-local'
+$env:UGIA_VISION_PORT=if ($TextOnly) {'0'} else {'8080'};$env:UGIA_VISION_MODEL=if ($TextOnly) {''} else {'qwen4-local'}
 $env:HF_HUB_OFFLINE='1';$env:TRANSFORMERS_OFFLINE='1';$env:HF_HUB_DISABLE_TELEMETRY='1'
 foreach ($port in @(8080,8765)) {if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {throw "Puerto $port ocupado. Cierra la instancia anterior."}}
 $processes=@()
@@ -35,8 +53,10 @@ $env:UGIA_LLM_API_KEY=[Guid]::NewGuid().ToString('N')+[Guid]::NewGuid().ToString
 $env:LLAMA_API_KEY=$env:UGIA_LLM_API_KEY
 $env:UGIA_KV_DISK='0'; $env:UGIA_KV_FINGERPRINT=''
 $env:UGIA_AGENT_CACHE=if ($NoAgentCache) {'0'} else {'1'}
-$perfArgs=''
-if ($ExperimentalNgram) {$perfArgs+=' --spec-type ngram-simple'; Write-Warning 'Experimental ngram decoding; measure correctness and performance. Restart without flag to disable.'}
+$nativeSpec=@{Off='none';NgramSimple='ngram-simple';NgramMapK='ngram-map-k';MTP='draft-mtp'}[$SpeculativeMode]
+$perfArgs=" --spec-type $nativeSpec"
+if ($SpeculativeMode -eq 'MTP') {$perfArgs+=" --spec-draft-n-max $DraftTokens"}
+if ($SpeculativeMode -ne 'Off') {Write-Warning 'Experimental single-slot text-only decoding. No guarantee of speed or startup. Compare exact outputs; restart without experiment on failure.'}
 if ($Threads -gt 0) {$perfArgs+=" --threads $Threads"}
 if ($BatchThreads -gt 0) {$perfArgs+=" --threads-batch $BatchThreads"}
 if ($BatchSize -gt 0) {$perfArgs+=" --batch-size $BatchSize"}
@@ -81,15 +101,17 @@ try {
         $env:UGIA_MOE_CACHE_MIB=[string]$chosen.CacheMiB
         $env:UGIA_GPU_LAYERS=[string]$chosen.Layers
         $env:UGIA_PARALLEL_SLOTS=[string]$count
-        $env:UGIA_CALIBRATION_PROFILE=(@{runtime_tag=$cfg.runtime_tag;runtime=$cfg.runtime;model_hashes=@(@($cfg.shards)+@($cfg.projector)|ForEach-Object {$_.sha256});context=$ctx;slots=$count;moe=$chosen.Name;gpu_layers=$chosen.Layers;expert_cache_mib=$chosen.CacheMiB;kv_type=$cacheType;threads=$Threads;batch_threads=$BatchThreads;batch_size=$BatchSize;microbatch=$MicroBatchSize;ngram=[bool]$ExperimentalNgram;cpu=$cpuNames;gpu=$gpuNames}|ConvertTo-Json -Compress -Depth 4)
+        $env:UGIA_CALIBRATION_PROFILE=(@{runtime_tag=$cfg.runtime_tag;runtime=$cfg.runtime;model_hashes=@(@($cfg.shards)+@($cfg.projector)|ForEach-Object {$_.sha256});context=$ctx;slots=$count;moe=$chosen.Name;gpu_layers=$chosen.Layers;expert_cache_mib=$chosen.CacheMiB;kv_type=$cacheType;threads=$Threads;batch_threads=$BatchThreads;batch_size=$BatchSize;microbatch=$MicroBatchSize;ngram=($SpeculativeMode -in @('NgramSimple','NgramMapK'));speculative_mode=$SpeculativeMode;draft_tokens=if ($SpeculativeMode -eq 'MTP') {$DraftTokens} else {0};text_only=[bool]$TextOnly;cpu=$cpuNames;gpu=$gpuNames}|ConvertTo-Json -Compress -Depth 4)
         $effectiveSlotArgs=if ($count -eq 1) {$slotArgs} else {''}
         $env:UGIA_KV_DISK=if ($effectiveSlotArgs) {'1'} else {'0'}
         $env:UGIA_KV_FINGERPRINT=if ($effectiveSlotArgs) {$baseFingerprint+'|'+$chosen.Args} else {''}
         $perSlot=[int][math]::Floor($ctx/$count)
         $parallelArgs=if ($count -gt 1) {" --cont-batching --kv-unified-per-slot $perSlot"} else {''}
-        $arguments="-m ""$gguf"" --mmproj ""$proj"" --host 127.0.0.1 --port 8080 -c $ctx --no-mmproj-offload --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args+$perfArgs
+        $visionArgs=if ($TextOnly) {''} else {" --mmproj ""$proj"" --no-mmproj-offload"}
+        $arguments="-m ""$gguf""$visionArgs --host 127.0.0.1 --port 8080 -c $ctx --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args+$perfArgs
         $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} else {''}
         if ($count -gt 1) {$suffix+='-parallel'}
+        if ($TextOnly) {$suffix+='-text-'+$SpeculativeMode}
         Write-Host "Qwen4: perfil $($chosen.Name), contexto total $ctx, slots $count, contexto por slot solicitado $perSlot, capas GPU $($chosen.Layers), cache expertos $($chosen.CacheMiB) MiB (solicitada)."
         $serverProcess=Start-Process -FilePath $cfg.server -ArgumentList $arguments -WorkingDirectory (Split-Path -Parent $cfg.server) -PassThru -RedirectStandardOutput (Join-Path $data "llm-out$suffix.log") -RedirectStandardError (Join-Path $data "llm-error$suffix.log")
         try {
@@ -106,6 +128,7 @@ try {
         $p=Start-LocalModel $profile $slots
     } catch {
         if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) {throw 'El puerto sigue ocupado; no se iniciara un segundo motor.'}
+        if ($SpeculativeMode -ne 'Off') {throw 'Experimental startup failed; inspect logs and restart with the baseline. No silent fallback.'}
         if ($slots -gt 1) {
             Write-Warning 'Arranque paralelo fallido; reintento con un slot.'
             try {$p=Start-LocalModel $profile 1} catch {

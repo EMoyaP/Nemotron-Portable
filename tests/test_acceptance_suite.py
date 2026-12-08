@@ -69,7 +69,7 @@ class AcceptanceTests(unittest.TestCase):
             (project/"ignored.py").write_text("never copy")
             def prepare(folder,profile):
                 self.assertEqual(sorted(p.name for p in folder.iterdir()),["candidate.py","tests"])
-                self.assertEqual((folder/"tests"/"test_acceptance.py").read_text(),a.CASES["bugfix"]["oracle"])
+                self.assertEqual((folder/"tests"/"test_acceptance.py").read_bytes(),a.CASES["bugfix"]["oracle"].encode("utf-8"))
                 return {"image":"python@sha256:"+"a"*64,"token":"t"}
             with patch.object(a.execution,"prepare",side_effect=prepare),patch.object(a.execution,"execute",return_value=self.fake_result("bugfix")) as run:
                 with self.assertRaises(ValueError):a.verify("bugfix",project,lambda _:False)

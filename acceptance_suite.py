@@ -111,8 +111,8 @@ def init_case(case,directory):
     directory=Path(directory)
     if linked(directory):raise ValueError("Unsafe fixture directory.")
     directory.mkdir(parents=False,exist_ok=False)
-    (directory/"candidate.py").write_text(CASES[case]["starter"],encoding="utf-8")
-    (directory/"TASK.md").write_text(CASES[case]["task"]+"\n",encoding="utf-8")
+    (directory/"candidate.py").write_bytes(CASES[case]["starter"].encode("utf-8"))
+    (directory/"TASK.md").write_bytes((CASES[case]["task"]+"\n").encode("utf-8"))
     return {"case":case,"case_hash":case_hash(case),"task":CASES[case]["task"]}
 def evaluate(case,result):
     names=tests(case)
@@ -134,7 +134,7 @@ def verify(case,project,approve):
         (folder/"candidate.py").write_bytes(raw)
         (folder/"tests").mkdir()
         oracle=CASES[case]["oracle"]
-        (folder/"tests"/"test_acceptance.py").write_text(oracle,encoding="utf-8")
+        (folder/"tests"/"test_acceptance.py").write_bytes(oracle.encode("utf-8"))
         review=execution.prepare(folder,"python-unittest")
         public={k:v for k,v in review.items() if k!="token"}|{"case":case,"candidate_sha256":candidate_hash,"oracle_sha256":sha(oracle)}
         if not approve(public):raise ValueError("Verification not approved.")

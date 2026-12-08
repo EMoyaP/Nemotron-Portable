@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 
-from execution_engine import docker_base, docker_env, run_bounded, manifest_digest
+from execution_engine import docker_base, docker_env, run_bounded, manifest_digest, EXECUTION_LOCK
 
 MAX_FILES=800
 MAX_BYTES=24*1024*1024
@@ -17,13 +17,13 @@ MAX_FILE=64*1024
 MAX_SCAN=4000
 # Repository + immutable digest; the human operator sets each trusted image.
 IMAGE=re.compile(r"^[a-z0-9][a-z0-9._/-]{0,180}@sha256:[0-9a-f]{64}$")
-LOCK=threading.Lock()
+LOCK=EXECUTION_LOCK
 EXCLUDE_DIRS={"node_modules","venv","__pycache__","dist","build","vendor","target","obj","bin","credentials","secrets","coverage"}
 # Recipes are static application code, never model-provided shell.
 # /source is read-only. /work is a disposable, size-bounded tmpfs.
 PRELUDE='umask 077\ncp -R /source/. /work/\ncd /work\n'
 NPM='mkdir -p /work/.npm-cache\nif [ -d /opt/ugia/npm-cache ]; then cp -R /opt/ugia/npm-cache/. /work/.npm-cache/; fi\nnpm ci --offline --ignore-scripts --no-audit --no-fund --cache /work/.npm-cache\n'
-GO='export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOCACHE=/work/.go-cache GOMODCACHE=/work/.go-mod-cache\nmkdir -p "$GOMODCACHE"\nif [ -d /opt/ugia/go-mod-cache ]; then cp -R /opt/ugia/go-mod-cache/. "$GOMODCACHE/"; fi\n'
+GO='export GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOCACHE=/work/.go-cache GOMODCACHE=/work/.go-mod-cache GOTMPDIR=/work/.go-tmp\nmkdir -p "$GOMODCACHE" "$GOTMPDIR"\nif [ -d /opt/ugia/go-mod-cache ]; then cp -R /opt/ugia/go-mod-cache/. "$GOMODCACHE/"; fi\n'
 CARGO='export CARGO_HOME=/work/.cargo CARGO_TARGET_DIR=/work/.cargo-target CARGO_NET_OFFLINE=true\nmkdir -p "$CARGO_HOME"\nif [ -d /opt/ugia/cargo-cache ]; then cp -R /opt/ugia/cargo-cache/. "$CARGO_HOME/"; fi\n'
 MAVEN='mkdir -p /work/.m2\nif [ -d /opt/ugia/maven-repo ]; then cp -R /opt/ugia/maven-repo/. /work/.m2/; fi\n'
 DOTNET='export DOTNET_CLI_HOME=/work/.dotnet DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 NUGET_PACKAGES=/work/.nuget\n dotnet restore --locked-mode --source /opt/ugia/nuget-feed\n'

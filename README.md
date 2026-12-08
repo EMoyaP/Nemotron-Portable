@@ -122,3 +122,7 @@ Opt-in local feedback from completed teams, matched tasks, quality-aware empiric
 ## 0.20 — acceptance candidate (not 1.0)
 
 Fixed public coding fixtures, independent local Docker oracle staging and comparable operator reports. See [ACCEPTANCE.md](ACCEPTANCE.md). Actual Qwen4/Claude Code/Codex evaluation and stable-release gates remain pending.
+
+## 0.20.1 — container acceptance phase 1
+
+Real Linux Docker smoke workflow for Python, Node.js and Go, positive/negative checks, shared build/test lock, Go executable temp fix. [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). Check Actions for actual results; real Lenovo/model acceptance pending.

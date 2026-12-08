@@ -1,0 +1,65 @@
+name: UGIA real container smoke tests
+on:
+  push:
+    branches: [ugia-studio]
+    paths:
+      - execution_engine.py
+      - build_engine.py
+      - agent_runtime.py
+      - edits.py
+      - tests/docker_smoke.py
+      - .github/workflows/docker-smoke.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: python
+            image: python:3.13-slim
+            repository: python
+            variable: UGIA_BUILD_PYTHON_IMAGE
+          - family: node
+            image: node:24-bookworm-slim
+            repository: node
+            variable: UGIA_BUILD_NODE_IMAGE
+          - family: go
+            image: golang:1.25-bookworm
+            repository: golang
+            variable: UGIA_BUILD_GO_IMAGE
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Provision official CI-only image and resolve digest
+        env:
+          SMOKE_IMAGE: ${{ matrix.image }}
+          SMOKE_REPO: ${{ matrix.repository }}
+          SMOKE_VAR: ${{ matrix.variable }}
+        run: |
+          set -euo pipefail
+          docker pull "$SMOKE_IMAGE"
+          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$SMOKE_IMAGE")"
+          if ! [[ "$digest" =~ ^(docker\.io/library/)?$SMOKE_REPO@sha256:[a-f0-9]{64}$ ]]; then
+            echo "Unexpected official image digest"; exit 1
+          fi
+          echo "$SMOKE_VAR=$digest" >> "$GITHUB_ENV"
+          if [[ "$SMOKE_REPO" == python ]]; then
+            echo "UGIA_TEST_IMAGE=$digest" >> "$GITHUB_ENV"
+          fi
+          echo "Resolved immutable CI image: $digest"
+      - name: Real isolated positive and negative tests
+        env:
+          SMOKE_FAMILY: ${{ matrix.family }}
+        run: python tests/docker_smoke.py "$SMOKE_FAMILY" --output docker-smoke.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-${{ matrix.family }}
+          path: docker-smoke.json
+          if-no-files-found: error

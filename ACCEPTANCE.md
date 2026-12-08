@@ -28,3 +28,5 @@ The time above is a syntax example, not a measured result. The operator must exp
 CI executes first-party reference implementations against the fixed tests and mocks the candidate-verification orchestration. It does not execute untrusted candidate code, run actual Qwen4 or competitor assistants, or certify Windows installation. Therefore this is version 0.20.0, a 1.0 acceptance candidate, not version 1.0. Multimodal generation remains a separate development milestone and must not be declared completed based on this suite.
 
 CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure in fixture encoding. Explicit UTF-8 bytes now preserve fixture and oracle hashes across Windows/Linux; test checks exact bytes. New pipeline required.
+
+0.20.0 corrected CI 48130520111 passed all 153 tests and installer compilation. 0.20.1 adds real Linux container smoke coverage, see [CONTAINER-VALIDATION.md](CONTAINER-VALIDATION.md). Check actual workflow results before claiming successful real execution. Target Windows and model/competitor acceptance gates remain open.

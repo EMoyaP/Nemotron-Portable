@@ -14,6 +14,7 @@ import time
 MAX_BYTES=16*1024*1024
 MAX_FILES=800
 MAX_OUTPUT=16000
+EXECUTION_LOCK=threading.Lock()
 IMAGE=re.compile(r"^(?:docker\.io/library/)?python@sha256:[0-9a-f]{64}$")
 TESTS={"python-unittest":["python","-B","-m","unittest","discover","-s","tests","-v"]}
 
@@ -85,6 +86,7 @@ def run_bounded(argv,timeout,env):
         p.wait(timeout=10)
     finally:
         reader.join(timeout=3)
+        if not reader.is_alive():p.stdout.close()
     return {"exit_code":p.returncode,"timed_out":expired,"output":output.decode("utf-8","replace"),
             "truncated":truncated or reader.is_alive()}
 
@@ -104,6 +106,11 @@ def prepare(project,profile):
         "command":TESTS[profile],"warning":"Runs arbitrary project test code inside a local Linux Docker container, with network disabled, read-only snapshot, no host credentials or Docker socket. Snapshot files may contain secrets; review all paths. Requires trusted Docker engine/image; not a VM-grade guarantee. No host fallback."}
 
 def execute(project,review):
+    if not EXECUTION_LOCK.acquire(blocking=False):raise ValueError("Another isolated build or test is running.")
+    try:return _execute(project,review)
+    finally:EXECUTION_LOCK.release()
+
+def _execute(project,review):
     from agent_runtime import safe_file
     if configured_image()!=review["image"]:raise ValueError("Approved image changed; request another review.")
     entries=manifest(project)
@@ -133,8 +140,8 @@ def execute(project,review):
             result=run_bounded(command(base,review["image"],name,folder,review["profile"]),120,env)
         finally:
             # Remove by unique name even if client exits or times out.
-            cleanup=run_bounded(base+["rm","-f",name],20,env)
-        if cleanup["exit_code"]!=0 and "No such container" not in cleanup["output"]:
+            cleanup=run_bounded(base+["rm","-f","-v",name],20,env)
+        if cleanup.get("timed_out") or (cleanup["exit_code"]!=0 and "No such container" not in cleanup["output"]):
             raise ValueError("Container cleanup not confirmed; inspect local Docker before retrying: "+name)
         result.update({"profile":review["profile"],"snapshot_digest":review["digest"],
                        "file_count":len(entries),"duration_seconds":round(time.monotonic()-start,3),

@@ -5,6 +5,7 @@ from attachments import prepare, MAX_FILE, MAX_FILES
 from edits import Plans
 import claude_compat as compat
 from mcp_compat import Approvals
+from memory_engine import MemoryEngine
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -20,6 +21,8 @@ MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
 ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
 PLANS=Plans()
 MCP=Approvals()
+API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
+MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
 
 @contextmanager
 def db():
@@ -36,6 +39,7 @@ def db():
 
 def local_api(path, payload=None, port=None):
     req=urllib.request.Request(f'http://127.0.0.1:{port or LLM_PORT}{path}', data=None if payload is None else json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+    if API_KEY: req.add_header('Authorization','Bearer '+API_KEY)
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
@@ -69,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True})
+            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status()})
         if path=='/api/chats':
             with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
             return self.respond(200,rows)
@@ -91,6 +95,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,files)
         return self.respond(404,{'error':'No encontrado'})
     def do_POST(self):
+        # Serialize history updates and slot operations, including deletion.
+        if urlparse(self.path).path in ('/api/message','/api/plan-edit','/api/delete-chat'):
+            with MEMORY.lock:
+                return self._do_POST()
+        return self._do_POST()
+    def _do_POST(self):
         if not self.trusted() or self.headers.get('Content-Type','').split(';')[0]!='application/json': return self.respond(403,{'error':'Solicitud no permitida'})
         try:
             n=int(self.headers.get('Content-Length','0'))
@@ -101,6 +111,7 @@ class Handler(BaseHTTPRequestHandler):
                 with db() as c: c.execute('INSERT INTO chats(id,title) VALUES(?,?)',(cid,title))
                 return self.respond(201,{'id':cid,'title':title})
             if path=='/api/delete-chat':
+                MEMORY.delete(x['chat'],local_api,LLM_PORT)
                 with db() as c:
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
@@ -121,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
                 models=local_api('/v1/models').get('data',[])
                 if not models: raise ValueError('No hay modelo local.')
                 system='Propón una única creación o modificación de archivo de texto dentro del proyecto. No ejecutes nada. Devuelve exclusivamente JSON con path (ruta relativa usando /) y content (contenido completo final). Si hay archivo seleccionado, usa exactamente esa ruta. No incluyas markdown ni otras claves.'
-                result=local_api('/v1/chat/completions',{'model':models[0]['id'],'messages':[{'role':'system','content':system},{'role':'user','content':context}],'stream':False,'max_tokens':4096})
+                result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':[{'role':'system','content':system},{'role':'user','content':context}],'stream':False,'max_tokens':4096},LLM_PORT)
                 try: proposed=json.loads(result['choices'][0]['message']['content'])
                 except (ValueError,TypeError): raise ValueError('El modelo no devolvió JSON válido; reformula la petición.') from None
                 if not isinstance(proposed,dict) or set(proposed)!={'path','content'}: raise ValueError('Propuesta de edición inválida.')
@@ -159,7 +170,7 @@ class Handler(BaseHTTPRequestHandler):
                 model=VISION_MODEL if images else models[0]['id']
                 if model not in [m.get('id') for m in models]: raise ValueError('Modelo visual no disponible.')
                 current=[{'type':'text','text':context}]+images if images else context
-                result=local_api('/v1/chat/completions',{'model':model,'messages':[{'role':'system','content':system}]+history+[{'role':'user','content':current}],'stream':False,'max_tokens':2048},port=port)
+                result=MEMORY.complete(local_api,{'model':model,'messages':[{'role':'system','content':system}]+history+[{'role':'user','content':current}],'stream':False,'max_tokens':2048},port,chat=cid,disk_allowed=(mode=='Chat' and not attachment and not x.get('attachments') and not images and port==LLM_PORT))
                 answer=result['choices'][0]['message']['content']
                 with db() as c: c.executemany('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',[(cid,'user',(prompt or 'Analiza los adjuntos')+('\n[Adjuntos: '+', '.join(names)+']' if names else '')),(cid,'assistant',answer)])
                 return self.respond(200,{'answer':answer})

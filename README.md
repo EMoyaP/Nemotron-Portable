@@ -50,3 +50,7 @@ Qwen4 sustituye los perfiles Nanbeige, Clover y Qwen3-VL. Para actualizar, conse
 ## Claude Code compatibility · 0.4.0
 
 The QA / Claude Code panel reads project skills, general rules and CLAUDE.md. A restricted, manually approved MCP stdio client discovers and calls tools. See [QA-COMPATIBILITY.md](QA-COMPATIBILITY.md) for limitations and setup. No automatic hooks, agents or remote HTTP/OAuth.
+
+## Memory Engine · 0.5.0
+
+The Windows launcher enables native llama.cpp prompt reuse and bounded SSD snapshots for plain text Chat. Optional Q8 KV cache. No direct MFlashKV port, additional models or packages. See [MEMORY-ENGINE.md](MEMORY-ENGINE.md) for privacy, configuration, limits, and hardware validation.

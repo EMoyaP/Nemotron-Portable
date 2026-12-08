@@ -58,3 +58,7 @@ The Windows launcher enables native llama.cpp prompt reuse and bounded SSD snaps
 ## Expert Engine · 0.6.0
 
 The Windows launcher now selects a native MoE expert cache on compatible NVIDIA/CUDA systems, using CPU-resident experts, a bounded GPU cache and mmap/lazy reads of supported tensors. Auto uses measured free VRAM, with fallback to Stable on hybrid startup failure. See [MOE-ENGINE.md](MOE-ENGINE.md) for profiles, test procedure and limitations. No new model downloads or licenses. Actual performance remains unvalidated on the Lenovo.
+
+## Agent Engine · 0.7.0
+
+Controlled multi-step local agent with plan, bounded project search/read, syntax checks, reviewed edits and exact-fragment patches and manually approved MCP discovery/calls. Available in **Agente de proyecto** and `agent_cli.py`. Tool results feed back into the model. No general shell or OS sandbox. See [AGENT-ENGINE.md](AGENT-ENGINE.md) for limits, security and validation.

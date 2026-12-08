@@ -1,0 +1,43 @@
+"""CLI for the running local Studio backend. Explicit confirmation for each action."""
+import argparse
+import json
+import urllib.request
+
+def call(path, body=None):
+    req=urllib.request.Request("http://127.0.0.1:8765/api/agent/"+path,
+        data=None if body is None else json.dumps(body).encode("utf-8"),
+        headers={"Content-Type":"application/json"})
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs): return None
+    with urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect()).open(req,timeout=900) as r:
+        return json.load(r)
+def main():
+    parser=argparse.ArgumentParser(description="UGIA Studio local agent; start Studio first.")
+    parser.add_argument("objective",nargs="?")
+    parser.add_argument("--project",default=".")
+    parser.add_argument("--skill",default="")
+    parser.add_argument("--steps",type=int,default=12)
+    parser.add_argument("--projects",action="store_true")
+    args=parser.parse_args()
+    if args.projects:
+        print(json.dumps(call("projects"),ensure_ascii=False,indent=2)); return
+    if not args.objective: parser.error("Provide an objective.")
+    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps})
+    printed=0
+    try:
+        while run["state"] in ("ready","approval"):
+            if run["state"]=="ready":
+                run=call("step",{"id":run["id"]})
+            else:
+                review=run["approval"]
+                print(json.dumps({k:v for k,v in review.items() if k!="decision"},ensure_ascii=False,indent=2))
+                allow=input("Approve this specific operation? Type YES: ").strip()=="YES"
+                run=call("decide",{"id":run["id"],"decision":review["decision"],"allow":allow})
+            for e in run["events"][printed:]: print(e["step"],e["action"],e["detail"])
+            printed=len(run["events"])
+        print(run["state"],run["summary"])
+    except (KeyboardInterrupt,EOFError):
+        print("\nStopping after the current operation; approved changes are not reverted.")
+        try: call("cancel",{"id":run["id"]})
+        except Exception: print("Unable to confirm cancellation; no new steps will be submitted.")
+if __name__=="__main__": main()

@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.6.0
+AppVersion=0.7.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -27,6 +27,9 @@ Source: "..\edits.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\claude_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mcp_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\memory_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\agent_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\agent_cli.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\AGENT-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\MEMORY-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\QA-COMPATIBILITY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\static\*"; DestDir: "{app}\static"; Flags: ignoreversion recursesubdirs createallsubdirs

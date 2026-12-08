@@ -6,6 +6,7 @@ from edits import Plans
 import claude_compat as compat
 from mcp_compat import Approvals
 from memory_engine import MemoryEngine
+from agent_runtime import Agents, project_list
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -21,6 +22,7 @@ MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
 ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
 PLANS=Plans()
 MCP=Approvals()
+AGENTS=Agents()
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
 
@@ -44,6 +46,13 @@ def local_api(path, payload=None, port=None):
         def redirect_request(self,*args,**kwargs): return None
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     with opener.open(req,timeout=600) as r: return json.load(r)
+
+def agent_infer(messages):
+    with MEMORY.lock:
+        models=local_api('/v1/models').get('data',[])
+        if not models: raise ValueError('No local model.')
+        result=MEMORY.complete(local_api,{'model':models[0]['id'],'messages':messages,'stream':False,'max_tokens':4096,'temperature':0.1,'response_format':{'type':'json_object'}},LLM_PORT)
+        return result['choices'][0]['message']['content']
 
 def read_project(relative):
     if not isinstance(relative,str) or not relative or Path(relative).is_absolute(): raise ValueError('Ruta relativa necesaria.')
@@ -80,6 +89,9 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/chats/'):
             with db() as c: rows=[dict(x) for x in c.execute('SELECT role,content FROM messages WHERE chat=? ORDER BY id',(path.rsplit('/',1)[1],))]
             return self.respond(200,rows)
+        if path=='/api/agent/projects':
+            try:return self.respond(200,project_list(ROOT))
+            except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
         if path=='/api/claude/projects':
             try:return self.respond(200,compat.projects(ROOT))
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
@@ -116,6 +128,16 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path=='/api/agent/start':
+                return self.respond(201,AGENTS.start(ROOT,x.get('project'),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12)))
+            if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):
+                run=AGENTS.get(x.get('id'))
+                if path=='/api/agent/step': result=run.step(agent_infer)
+                elif path=='/api/agent/decide': result=run.decide(x.get('decision'),x.get('allow'))
+                elif path=='/api/agent/cancel': result=run.cancel()
+                else:
+                    with run.lock: result=run.view()
+                return self.respond(200,result)
             if path=='/api/claude/inspect':
                 return self.respond(200,compat.inventory(compat.project(ROOT,x.get('project'))))
             if path=='/api/mcp/prepare':

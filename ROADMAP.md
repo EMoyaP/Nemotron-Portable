@@ -12,3 +12,5 @@ Hardware objetivo: Windows Lenovo, 64 GB RAM, 8 GB VRAM. GPU y CPU exactas sin c
 No declarar módulos completados hasta superar sus pruebas. Validar en Windows antes de publicar una versión estable.
 
 Phase 0.4: project inventory, selected skill context and manually approved MCP stdio implemented. Remaining: scoped rules, autonomous tool loops, remote MCP/OAuth, real QA validation, sandbox.
+
+Phase 0.7: first-party bounded runtime, web/CLI, plan, bounded repository reads/search, Python/JSON syntax checks, approved file replacement/unique-fragment patches and stdio MCP feedback. Next: persistent runs, scoped rules, isolated terminal/test runner, context tokenizer, multi-agent orchestration, real model evaluations. OpenCode/Codex integration remains an alternative to validate, not bundled.

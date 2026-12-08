@@ -26,6 +26,12 @@ class CompatTest(unittest.TestCase):
     def test_escape(self):
         with self.assertRaises(ValueError):c.project(self.root,"../")
         with self.assertRaises(ValueError):c.context(self.p,".claude/skills/api/SKILL.md",["CLAUDE.md"])
+    def test_metadata_crlf(self):
+        path=self.p/".claude/rules/windows.md"
+        path.write_bytes(b"---\r\npaths:\r\n  - ui/**\r\n---\r\nWindows rule")
+        self.assertIn("paths:\n",c.read(self.p,".claude/rules/windows.md"))
+        self.assertTrue(next(r for r in c.inventory(self.p)["rules"] if r["path"].endswith("windows.md"))["conditional"])
+        self.assertNotIn("Windows rule",c.context(self.p))
     def test_metadata_boundary(self):
         for path in ("../outside.md","C:/outside.md",".claude/skills/api/references/credentials.json",".git/config"):
             with self.assertRaises(ValueError):c.safe(self.p,path)

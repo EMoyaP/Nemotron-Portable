@@ -31,3 +31,7 @@ P2 memory: reviewed lessons currently use lexical ranking; no autonomous learnin
 P2 integrations: remote MCP/OAuth after credential security and endpoint policy; actual Tree-sitter/LSP and semantic retrieval; speculative/MTP profiles only after real hardware benchmarks.
 
 No certification of functional parity with Claude Code/Codex. No local machine access or hardware benchmark performed by this review.
+
+## CI follow-up
+
+Initial 0.12.1 run 48107099074: 96/98 unit tests passed; two Windows metadata tests failed because bounded binary reads no longer normalized CRLF. Restored universal newline normalization after bounded UTF-8 decoding and added explicit CRLF regression coverage. New pipeline required before claiming validation.

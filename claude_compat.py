@@ -27,7 +27,7 @@ def read(root, rel, limit=LIMIT):
     if not p.is_file() or p.stat().st_size>limit: raise ValueError("Archivo inexistente o demasiado grande: "+rel)
     with p.open("rb") as stream: raw=stream.read(limit+1)
     if len(raw)>limit:raise ValueError("Archivo demasiado grande.")
-    return raw.decode("utf-8-sig")
+    return raw.decode("utf-8-sig").replace("\r\n","\n").replace("\r","\n")
 
 def project(root, rel):
     root=root.resolve()

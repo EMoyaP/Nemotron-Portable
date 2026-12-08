@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.14.0
+AppVersion=0.15.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -47,6 +47,8 @@ Source: "..\EXPERIENCE-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\context_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\code_intelligence.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\web_knowledge.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\document_memory.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\DOCUMENT-MEMORY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CODE-WEB-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\EXECUTION-CONTEXT.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\TEAM-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion

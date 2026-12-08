@@ -22,6 +22,8 @@ def main():
     parser.add_argument("--projects",action="store_true")
     parser.add_argument("--team",type=int,choices=range(2,6))
     parser.add_argument("--sequential",action="store_true")
+    parser.add_argument("--documents",action="store_true",help="Retrieve reviewed public document excerpts from this project")
+    parser.add_argument("--review-documents",action="store_true",help="Review and optionally save public excerpts fetched in this run")
     parser.add_argument("--experience",action="store_true",help="Retrieve reviewed local project lessons")
     parser.add_argument("--shared-experience",action="store_true",help="Also retrieve explicitly shared lessons; requires --experience")
     parser.add_argument("--checkpoint",action="store_true",help="Save an explicit local checkpoint at end of single-agent run")
@@ -46,7 +48,7 @@ def main():
             try:call("cancel",{"id":run["id"]},"team")
             except Exception:print("No cancellation confirmation; no more rounds submitted.")
         return
-    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps,"use_experiences":args.experience,"shared_experiences":args.shared_experience})
+    run=call("start",{"project":args.project,"objective":args.objective,"skill":args.skill,"limit":args.steps,"use_experiences":args.experience,"shared_experiences":args.shared_experience,"use_documents":args.documents})
     printed=0
     try:
         while run["state"] in ("ready","approval"):
@@ -60,6 +62,11 @@ def main():
             for e in run["events"][printed:]: print(e["step"],e["action"],e["detail"])
             printed=len(run["events"])
         print(run["state"],run["summary"])
+        if args.review_documents:
+            for doc in call("run",{"id":run["id"]},"documents"):
+                print(json.dumps(doc,ensure_ascii=False,indent=2))
+                if input("Save this reviewed public excerpt locally (unencrypted)? Type YES: ").strip()=="YES":
+                    print(call("save",{"id":run["id"],"url":doc["url"],"sha256":doc["sha256"],"consent":True},"documents"))
         if args.checkpoint:
             print("Local checkpoint:",call("save",{"id":run["id"],"consent":True},"checkpoint"))
     except (KeyboardInterrupt,EOFError):

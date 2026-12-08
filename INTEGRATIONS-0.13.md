@@ -36,3 +36,5 @@ DeepSeek https://github.com/DeepSeek-ai/dsh-superagent-prototype (MIT) is a rese
 Pinned llama.cpp b12973 documents --spec-type ngram-simple; launcher -ExperimentalNgram is explicit opt-in, no new model. Compare task time and output quality, restart without flag on problems. MTP requires verified model/backend support and measurement; not activated. Experience Engine unchanged; no neural training. No hardware autotuning or learning claims beyond measured admission heuristic.
 
 CI covers synthetic graph, skill, pin, approval routing and scheduler cases. External services, Qwen4, speedups and speculative decoding on actual device require real validation. This is a partial implementation of the revised roadmap, not completion of all planned versions.
+
+0.15 update: [DOCUMENT-MEMORY.md](DOCUMENT-MEMORY.md) adds opt-in reviewed persistent excerpts; direct/Firecrawl retrieval still individually approved and external integration still requires operator configuration.

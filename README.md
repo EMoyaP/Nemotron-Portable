@@ -98,3 +98,7 @@ Shared incremental-parse code index, impact queries, local skill ranking, empiri
 ## 0.14 — hardware calibration
 
 Local fixed synthetic inference suite, exact output checks, profile metadata, comparable report ranking. See [CALIBRATION.md](CALIBRATION.md). No automatic configuration change or claimed measured improvement.
+
+## 0.15 — persistent public document memory
+
+Reviewed per-project excerpts, local SQLite, SHA-256, freshness limits and offline lexical retrieval. Optional UI library and CLI flags. See [DOCUMENT-MEMORY.md](DOCUMENT-MEMORY.md). No extra dependency or model; no automatic storage or verified speedup.

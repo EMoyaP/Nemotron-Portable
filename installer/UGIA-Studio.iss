@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.8.0
+AppVersion=0.9.0
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -29,6 +29,11 @@ Source: "..\mcp_compat.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\memory_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_team.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\benchmark_team.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\execution_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\checkpoint_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\context_engine.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\EXECUTION-CONTEXT.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\TEAM-ENGINE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\RESEARCH-ROADMAP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_cli.py"; DestDir: "{app}"; Flags: ignoreversion

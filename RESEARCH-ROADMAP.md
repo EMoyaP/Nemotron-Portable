@@ -26,3 +26,9 @@ https://github.com/OpenHands/OpenHands
 7. Consider integrating OpenCode/Codex/Goose adapters instead of duplicating all features only after testing local tool reliability, offline startup, license and isolation.
 
 Acceptance is functional equivalence on representative tasks, not claimed model intelligence parity or popularity. Priority: isolated runner + persistent safe sessions, then scoped instructions/LSP, remote MCP opt-in, benchmark-driven admission, write-capable worktree agents.
+
+## 0.9 progress
+
+Implemented first isolated runner (requires preinstalled local Docker and approved image digest), simple path scope/skill discovery, explicit SQLite checkpoint recovery into new tasks. Kept shared-model read-only teams. Pending: native Docker execution tests, full Git worktree workflow and sandboxed terminal, exact resume, tree-sitter/LSP, HTTP/OAuth, throughput-based tuning, actual Qwen4 benchmarks. No upstream code copied.
+
+Evaluation starter now records usage/time from actual local requests and provides an explicit comparison driver. This is not a measured benchmark result.

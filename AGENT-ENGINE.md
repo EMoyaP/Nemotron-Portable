@@ -20,3 +20,7 @@ Only select trusted single-user local projects. Project files and MCP results ar
 ## Validation
 
 Tests exercise the runtime with simulated inference and tools; they do not prove Qwen4 reliably selects actions or reproduces Claude Code/Codex. Validate with the actual GGUF and authorized projects on the target Windows laptop. Compare task completion, accuracy, time, tool calls, safety and rework. Use a disposable project and check proposed/approved modifications, denial, invalid actions, cancellation, and MCP results. The existing model, memory and expert profiles are unchanged.
+
+## 0.9 update
+
+The agent supports `test` (approved isolated Python unittest only), `scope`, `skills`, `load_skill` and explicit checkpoint storage. See [EXECUTION-CONTEXT.md](EXECUTION-CONTEXT.md) for restrictions; this is not a general shell or exact persistent run resumption.

@@ -66,3 +66,7 @@ Controlled multi-step local agent with plan, bounded project search/read, syntax
 ## Team Engine · 0.8.0
 
 Read-only specialist teams share Qwen4; adaptive 1–2 inference slots, 2–5 specialists, coordinator synthesis, lightweight repo map and root AGENTS.md. See [TEAM-ENGINE.md](TEAM-ENGINE.md) and [RESEARCH-ROADMAP.md](RESEARCH-ROADMAP.md). No new dependencies. Actual hardware and model behavior require validation.
+
+## Security & Execution / Context foundations · 0.9.0
+
+Optional reviewed local Docker Python test execution (preinstalled pinned image, no network/host fallback), path-scoped instructions and bounded skill loading, explicit SQLite checkpoints. See [EXECUTION-CONTEXT.md](EXECUTION-CONTEXT.md). Actual Docker and Qwen4 validation pending; no arbitrary terminal or write-capable parallel agents.

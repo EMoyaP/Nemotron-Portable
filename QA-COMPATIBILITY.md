@@ -17,3 +17,7 @@ For Bruno CLI or Playwright, install the authorized local MCP server exposing th
 ## 0.8 update
 
 Root AGENTS.md is included by the context builder. Team Engine supports independent read-only specialists, optional selected QA skill, and synthesis. It never automatically launches MCP or writes files. Existing single agent can use approved MCP. Nested scoped instructions, automatic hooks and HTTP/OAuth are still pending.
+
+## 0.9 update
+
+The Agent Engine can inspect simple nested instructions and path-conditioned rules using scope, and load a bounded skill dynamically. This is a limited subset, not complete Claude Code compatibility. No automatic hooks or remote MCP.

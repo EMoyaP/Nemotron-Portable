@@ -16,3 +16,7 @@ Phase 0.4: project inventory, selected skill context and manually approved MCP s
 Phase 0.7: first-party bounded runtime, web/CLI, plan, bounded repository reads/search, Python/JSON syntax checks, approved file replacement/unique-fragment patches and stdio MCP feedback. Next: persistent runs, scoped rules, isolated terminal/test runner, context tokenizer, multi-agent orchestration, real model evaluations. OpenCode/Codex integration remains an alternative to validate, not bundled.
 
 Phase 0.8: bounded read-only teams and coordinator, one shared model, adaptive 1–2 inference permits based on available RAM/configured slots and failures; single-slot fallback, tokenizer preflight, Python repo map, root AGENTS.md. Remaining improvements and research: [RESEARCH-ROADMAP.md](RESEARCH-ROADMAP.md). No sandboxed shell or persistent agent state yet.
+
+Phase 0.9: optional isolated Python unittest runner, approvals and manifest binding, simple scoped instructions and dynamic skill loading, explicit restart checkpoints. Next: real isolation validation, richer context/LSP, worktree conflict handling, exact resume, remote MCP/OAuth opt-in and representative benchmarks before 1.0. No claim of completed roadmap.
+
+Evaluation foundation: record model-reported token counts, round time and sequential/adaptive comparison driver; manual acceptance and real performance measurements remain pending.

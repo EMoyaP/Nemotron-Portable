@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--projects",action="store_true")
     parser.add_argument("--team",type=int,choices=range(2,6))
     parser.add_argument("--sequential",action="store_true")
+    parser.add_argument("--checkpoint",action="store_true",help="Save an explicit local checkpoint at end of single-agent run")
     args=parser.parse_args()
     if args.projects:
         print(json.dumps(call("projects"),ensure_ascii=False,indent=2)); return
@@ -49,6 +50,8 @@ def main():
             for e in run["events"][printed:]: print(e["step"],e["action"],e["detail"])
             printed=len(run["events"])
         print(run["state"],run["summary"])
+        if args.checkpoint:
+            print("Local checkpoint:",call("save",{"id":run["id"],"consent":True},"checkpoint"))
     except (KeyboardInterrupt,EOFError):
         print("\nStopping after the current operation; approved changes are not reverted.")
         try: call("cancel",{"id":run["id"]})

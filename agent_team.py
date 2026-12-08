@@ -53,6 +53,9 @@ class SlotPool:
         self.calls=0
         self.seconds=0.0
         self.failed=0
+        self.prompt_tokens=0
+        self.completion_tokens=0
+        self.usage_calls=0
     def __call__(self,messages):
         slot=self.slots.get()
         start=time.monotonic()
@@ -60,7 +63,16 @@ class SlotPool:
             self.active+=1
             self.peak=max(self.peak,self.active)
         try:
-            return self.invoke(messages,slot)
+            value=self.invoke(messages,slot)
+            if isinstance(value,tuple) and len(value)==2:
+                content,usage=value
+                if isinstance(usage,dict) and type(usage.get("prompt_tokens")) is int and type(usage.get("completion_tokens")) is int:
+                    with self.lock:
+                        self.prompt_tokens+=max(0,usage["prompt_tokens"])
+                        self.completion_tokens+=max(0,usage["completion_tokens"])
+                        self.usage_calls+=1
+                return content
+            return value
         except Exception:
             with self.lock:self.failed+=1
             raise
@@ -77,12 +89,12 @@ class Specialist(AgentRun):
         messages=super().prompt()
         messages[0]["content"]+=(
             "\nREAD-ONLY SPECIALIST: allowed actions are plan, list, search, read, "
-            "read_lines, repo_map, syntax, finish. No edits, MCP or commands. "
+            "read_lines, repo_map, syntax, scope, skills, load_skill, finish. No edits, MCP or commands."
             "Report concise findings with file paths/line numbers and uncertainty.")
         return messages
     def execute(self,obj):
         if not isinstance(obj,dict) or obj.get("action") not in {
-                "plan","list","search","read","read_lines","repo_map","syntax","finish"}:
+                "plan","list","search","read","read_lines","repo_map","syntax","scope","skills","load_skill","finish"}:
             raise ValueError("Specialists have read-only tools.")
         return super().execute(obj)
 
@@ -100,7 +112,8 @@ class Team:
         self.rounds=0
         self.degraded=False
         self.metrics={"inference_calls":0,"peak_concurrent":0,"inference_seconds_sum":0.0,
-                      "last_round_seconds":0.0,"last_limit":1,"failures":0}
+                      "last_round_seconds":0.0,"last_limit":1,"failures":0,
+                      "prompt_tokens":0,"completion_tokens":0,"usage_calls":0,"wall_seconds_sum":0.0}
         self.lock=threading.RLock()
         self.touched=time.monotonic()
     def view(self):
@@ -177,6 +190,10 @@ class Team:
                 self.metrics["inference_seconds_sum"]+=round(pool.seconds,3)
                 self.metrics["last_round_seconds"]=round(time.monotonic()-start,3)
                 self.metrics["failures"]+=pool.failed
+                self.metrics["prompt_tokens"]+=pool.prompt_tokens
+                self.metrics["completion_tokens"]+=pool.completion_tokens
+                self.metrics["usage_calls"]+=pool.usage_calls
+                self.metrics["wall_seconds_sum"]+=self.metrics["last_round_seconds"]
                 if pool.failed:self.degraded=True
             return self.view()
     def cancel(self):

@@ -8,6 +8,8 @@ from mcp_compat import Approvals
 from memory_engine import MemoryEngine
 from agent_runtime import Agents, project_list
 from agent_team import Teams, free_ram
+from checkpoint_engine import Checkpoints
+import execution_engine as execution
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -25,6 +27,7 @@ PLANS=Plans()
 MCP=Approvals()
 AGENTS=Agents()
 TEAMS=Teams()
+CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
 PARALLEL_SLOTS=max(1,min(2,int(os.environ.get('UGIA_PARALLEL_SLOTS','1'))))
 API_KEY=os.environ.get('UGIA_LLM_API_KEY','')
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY))
@@ -81,7 +84,7 @@ def team_round(team):
                 'model':models[0]['id'],'messages':messages,'id_slot':slot,
                 'cache_prompt':False,'stream':False,'temperature':0.1,
                 'max_tokens':min(2048,remaining),'response_format':{'type':'json_object'}},port=LLM_PORT)
-            return result['choices'][0]['message']['content']
+            return result['choices'][0]['message']['content'],result.get('usage',{})
         try:return team.round(invoke,configured,free_ram())
         finally:
             # Drop active slot state, not persisted chat snapshots. The same
@@ -119,13 +122,16 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+            return self.respond(200,{'llm':available,'model':models[0]['id'] if models else MODEL,'vision':vision,'pdf':pdf,'offline':True,'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
         if path=='/api/chats':
             with db() as c: rows=[dict(x) for x in c.execute('SELECT * FROM chats ORDER BY rowid DESC')]
             return self.respond(200,rows)
         if path.startswith('/api/chats/'):
             with db() as c: rows=[dict(x) for x in c.execute('SELECT role,content FROM messages WHERE chat=? ORDER BY id',(path.rsplit('/',1)[1],))]
             return self.respond(200,rows)
+        if path=='/api/checkpoint/list':
+            try:return self.respond(200,CHECKPOINTS.list())
+            except Exception:return self.respond(500,{'error':'Checkpoint storage unavailable'})
         if path=='/api/agent/projects':
             try:return self.respond(200,project_list(ROOT))
             except (ValueError,OSError) as e:return self.respond(400,{'error':str(e)})
@@ -165,6 +171,16 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('DELETE FROM messages WHERE chat=?',(x['chat'],))
                     c.execute('DELETE FROM chats WHERE id=?',(x['chat'],))
                 return self.respond(200,{'ok':True})
+            if path=='/api/checkpoint/save':
+                if x.get('consent') is not True:raise ValueError('Explicit local storage consent required.')
+                run=AGENTS.get(x.get('id'))
+                with run.lock:
+                    project=run.project.relative_to(ROOT).as_posix()
+                    return self.respond(201,CHECKPOINTS.save(project,run.objective,run.plan,run.events,run.summary))
+            if path=='/api/checkpoint/read':
+                return self.respond(200,CHECKPOINTS.get(x.get('id')))
+            if path=='/api/checkpoint/delete':
+                return self.respond(200,CHECKPOINTS.delete(x.get('id')))
             if path=='/api/team/start':
                 return self.respond(201,TEAMS.start(ROOT,x.get('project'),x.get('objective'),x.get('count',3),x.get('mode','auto'),x.get('skill',''),x.get('references')))
             if path in ('/api/team/round','/api/team/status','/api/team/cancel'):

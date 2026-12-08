@@ -101,3 +101,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.8 Windows CI 48165131541 and native Codex CI 48165131547 passed (real native filesystem and buffered/streamed process fixtures under external container isolation). Permanent requirements: model independence, reuse-first, clean branded accessible interface. 0.22.9 adds configured model identity and initial frontend cleanup. Next native process lifecycle/cancellation acceptance, provider capabilities/verified model registry and safe reload, right utility panel and actual target validation. No Qwen4 replacement or terminal permission change.
+
+
+0.22.9 Windows CI 48167238635 and native Codex CI 48167238608 passed. 0.23.0 establishes Windows functional parity as stable release gate and tests native Codex stdin/EOF, terminate, timeout and reuse in Linux isolation and Windows trusted fixed CI. Separate manual Windows terminal from protected autonomous execution; investigate upstream/ConPTY and protected Windows backend. No reduced Windows edition, no agent sandbox bypass, no WSL mandatory for native manual work. Next inspect native results, PTY/resize/Ctrl+C/process-tree and host security acceptance, then model registry and frontend panel. No model or production permissions change.

@@ -15,3 +15,6 @@ New CI-only codex_native_tools_ci.py uses the same verified release and actual u
 
 
 0.22.8 actual native tools CI 48165131547 passed: five file operations, exact buffered stdout/stderr (exit 0 and 7), exact streamed output (two events), immediate process cleanup. Windows CI 48165131541 passed. 0.22.9 preserves fixture and adds model_policy.py to container input; new CI pending.
+
+
+0.23.0 adds lifecycle fixture stdin/EOF, explicit terminate, timeout, PID state and connection reuse. Linux external Docker isolation; new independent Windows-hosted trusted fixed command job uses verified official Windows binary and no native sandbox for fixed commands only. No model inference, production terminal, sandbox attestation, process-tree or PTY acceptance. See WINDOWS-PARITY.md. CI pending.

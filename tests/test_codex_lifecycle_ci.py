@@ -1,0 +1,66 @@
+import base64
+from pathlib import Path
+import tempfile
+import unittest
+import codex_lifecycle_ci as c
+
+class Fake:
+    def __init__(self,bad=None):
+        self.queue=[];self.sent=[];self.bad=bad;self.active=None
+    def delta(self,data,process):
+        self.queue.append({"method":"command/exec/outputDelta","params":{
+            "processId":process,"stream":"stdout","deltaBase64":base64.b64encode(data).decode(),
+            "capReached":False}})
+    def result(self,ident,result):
+        self.queue.append({"id":ident,"result":result})
+    def send(self,msg):
+        self.sent.append(msg);p=msg["params"];m=msg["method"]
+        if m=="command/exec":
+            self.active=(msg["id"],p["processId"])
+            if p["streamStdin"]:self.delta(c.READY,p["processId"])
+            else:
+                self.delta(b"PID:1234\n",p["processId"])
+                if p["timeoutMs"]==4000:self.final(124)
+        elif m=="command/exec/write":
+            if c.INPUT!=base64.b64decode(p["deltaBase64"]) or not p["closeStdin"]:raise AssertionError()
+            self.delta(c.ECHO if self.bad!="echo" else b"wrong",p["processId"])
+            # Deliberately receive the original exec reply before the write ack.
+            self.final(0)
+            self.result(msg["id"],{})
+        elif m=="command/exec/terminate":
+            self.result(msg["id"],{})
+            self.final(0 if self.bad=="exit" else 137)
+        else:raise AssertionError(m)
+    def final(self,code):
+        self.result(self.active[0],{"exitCode":code,"stdout":"","stderr":""})
+    def receive(self,deadline):
+        if not self.queue:raise TimeoutError()
+        return self.queue.pop(0)
+
+class LifecycleTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name).resolve()
+    def test_out_of_order_stdin_and_eof(self):
+        f=Fake();s=c.Lifecycle(f)
+        self.assertTrue(s.stdin_roundtrip(self.root)["eof_verified"])
+        self.assertFalse(s.pending);self.assertFalse(s.results)
+    def test_terminate_and_timeout(self):
+        s=c.Lifecycle(Fake())
+        self.assertTrue(s.stop_fixture(self.root,"terminate",lambda pid:False)["fixture_pid_gone"])
+        self.assertEqual(s.stop_fixture(self.root,"timeout",lambda pid:False)["exit_code"],124)
+    def test_bad_echo_and_exit(self):
+        with self.assertRaises(ValueError):c.Lifecycle(Fake("echo")).stdin_roundtrip(self.root)
+        with self.assertRaises(ValueError):c.Lifecycle(Fake("exit")).stop_fixture(self.root,"terminate",lambda pid:False)
+    def test_windows_fixture_policy_separate(self):
+        f=Fake();s=c.Lifecycle(f,windows_fixture=True);s.stdin_roundtrip(self.root)
+        self.assertEqual(f.sent[0]["params"]["sandboxPolicy"],{"type":"dangerFullAccess"})
+        f=Fake();s=c.Lifecycle(f);s.stdin_roundtrip(self.root)
+        self.assertEqual(f.sent[0]["params"]["sandboxPolicy"],c.EXTERNAL_POLICY)
+    def test_unexpected_response(self):
+        f=Fake();f.result(99,{})
+        with self.assertRaises(ValueError):c.Lifecycle(f).pump()
+    def test_unknown_fixture(self):
+        with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
+if __name__=="__main__":unittest.main()

@@ -209,3 +209,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.22.9 — model identity and UI foundation
 0.22.8 Windows and native Codex CI passed. Explicit configured model identity across core inference, benchmark and native probe; no silent first-model fallback. Initial navy/turquoise frontend cleanup, collapsible advanced settings, theme and text-size preferences. See MODEL-ARCHITECTURE.md and UI-DESIGN.md. Managed launcher still Qwen4 baseline; live switching and provider adapters pending. New CI pending.
+
+
+## 0.23.0 — Windows parity and native process lifecycle
+0.22.9 Windows and native Linux CI passed. Windows is primary platform; no feature-reduced stable edition. New fixed native Codex lifecycle tests in Linux and Windows hosted CI, with distinct policies. No production terminal or unsandboxed agent action. See WINDOWS-PARITY.md. CI pending.

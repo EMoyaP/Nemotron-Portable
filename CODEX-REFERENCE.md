@@ -34,3 +34,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.22.8 native filesystem/process CI 48165131547 passed. 0.22.9 decouples configured model alias from probe fixture, keeping native Codex provider config and existing inference baseline. Model independence and reuse-first are permanent; future provider registry and native lifecycle checks remain open.
+
+
+0.23.0: pinned release and newer inspected main both reject interactive WindowsRestrictedToken command RPCs. Reuse native Codex process service for trusted manual Windows terminal where acceptance supports it; never expose unsandboxed agent execution. Separate protected agent backend, evaluate maintained native APIs if upstream lacks capabilities. See WINDOWS-PARITY.md; new native Windows and Linux lifecycle CI pending.

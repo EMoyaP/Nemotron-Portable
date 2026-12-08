@@ -75,3 +75,6 @@ CI follow-up: first Windows pipeline 48130294685 ran 153 tests, with one failure
 
 
 0.22.8 Windows CI 48165131541 and native Codex CI 48165131547 passed: five file operations, exit codes 0 and 7, two streamed output events and immediate process cleanup. Not native host sandbox or model certification. 0.22.9 adds six model-policy tests and initial UI changes; new CI and real interactive Windows acceptance pending. Advertised aliases not capability evidence.
+
+
+0.22.9 Windows CI 48167238635 and native Linux CI 48167238608 passed. 0.23.0 adds six lifecycle unit tests and actual native lifecycle jobs for Linux and Windows. Windows fixed commands deliberately test ordinary-user process control, not the WindowsRestrictedToken sandbox. New CI pending. Parity, real model, PTY, process-tree cleanup, native sandbox and interactive desktop acceptance remain open.

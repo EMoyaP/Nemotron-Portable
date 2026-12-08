@@ -6,6 +6,7 @@ on:
       - '.github/workflows/codex-native-smoke.yml'
       - 'codex_native_ci.py'
       - 'codex_native_tools_ci.py'
+      - 'codex_lifecycle_ci.py'
       - 'codex_appserver_probe.py'
       - 'model_policy.py'
       - 'codex_sandbox_probe.py'
@@ -39,7 +40,7 @@ jobs:
                   shutil.copyfileobj(source,target)
           pathlib.Path(sys.argv[2]).chmod(0o555)
           PY
-          cp model_policy.py codex_native_ci.py codex_native_tools_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
+          cp model_policy.py codex_native_ci.py codex_native_tools_ci.py codex_lifecycle_ci.py codex_appserver_probe.py codex_sandbox_probe.py worktree_engine.py execution_engine.py edits.py "$RUNNER_TEMP/ugia-codex-input/"
           chmod -R a+rX "$RUNNER_TEMP/ugia-codex-input"
       - name: Provision CI-only Python image
         shell: bash
@@ -72,9 +73,67 @@ jobs:
             --workdir /fixture --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
             "$UGIA_FIXTURE_IMAGE" python /fixture/codex_native_tools_ci.py --codex /fixture/codex --approve-ci-fixture \
             | tee "$RUNNER_TEMP/ugia-codex-report/native-tools-report.json"
+      - name: Native process lifecycle in isolated Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --pull never --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 192 --memory 4096m --memory-swap 4096m \
+            --cpus 2 --user 65534:65534 --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777 \
+            --mount "type=bind,source=$RUNNER_TEMP/ugia-codex-input,target=/fixture,readonly" \
+            --workdir /fixture --env HOME=/tmp --env PYTHONDONTWRITEBYTECODE=1 \
+            "$UGIA_FIXTURE_IMAGE" python /fixture/codex_lifecycle_ci.py --codex /fixture/codex --approve-ci-fixture \
+            | tee "$RUNNER_TEMP/ugia-codex-report/native-lifecycle-report.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: codex-native-fixture-report
           path: ${{ runner.temp }}/ugia-codex-report/
+          if-no-files-found: warn
+
+  native-windows-lifecycle:
+    name: Native Windows trusted fixed command lifecycle
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify pinned official Windows executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir=Join-Path $env:RUNNER_TEMP 'ugia-win-codex'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $archive=Join-Path $dir 'codex.tar.gz'
+          $exe=Join-Path $dir 'codex.exe'
+          curl.exe --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 'https://github.com/openai/codex/releases/download/rust-v0.169.0/codex-x86_64-pc-windows-msvc.exe.tar.gz' --output $archive
+          if ($LASTEXITCODE -ne 0) {throw 'Download failed'}
+          if ((Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne 'b343596ad41844c0d3f7e0059e39db1075befe9e06bff0d4881a379aecb054a6') {throw 'Archive hash mismatch'}
+          @'
+          import pathlib, shutil, sys, tarfile
+          with tarfile.open(sys.argv[1],"r:gz") as a:
+              matches=[m for m in a if m.isfile() and pathlib.PurePosixPath(m.name).name in {"codex.exe","codex-x86_64-pc-windows-msvc.exe"}]
+              if len(matches)!=1 or not 0<matches[0].size<=512*1024*1024:
+                  raise SystemExit("Unexpected Windows archive")
+              with a.extractfile(matches[0]) as src,open(sys.argv[2],"xb") as dst:
+                  shutil.copyfileobj(src,dst)
+          '@ | python - $archive $exe
+          if ($LASTEXITCODE -ne 0) {throw 'Extraction failed'}
+          if ((Get-FileHash -Algorithm SHA256 $exe).Hash.ToLowerInvariant() -ne 'ce1945eb440b5481ed1233ebaf32b7056ee7e4e452fa62ffe1cbfb26103cdee0') {throw 'Executable hash mismatch'}
+      - name: Native Windows fixed commands (not a sandbox test)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir=Join-Path $env:RUNNER_TEMP 'ugia-win-codex'
+          python codex_lifecycle_ci.py --codex (Join-Path $dir 'codex.exe') --approve-ci-fixture --windows-trusted-fixed-fixture | Tee-Object -FilePath (Join-Path $dir 'native-windows-lifecycle.json')
+          if ($LASTEXITCODE -ne 0) {throw 'Native Windows fixture failed'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codex-native-windows-lifecycle
+          path: ${{ runner.temp }}/ugia-win-codex/native-windows-lifecycle.json
           if-no-files-found: warn

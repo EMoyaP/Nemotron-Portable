@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.24.5
+AppVersion=0.24.6
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -60,6 +60,7 @@ Source: "..\gguf_probe.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\SPECULATIVE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\calibrate.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CALIBRATION.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\ADVANCED-ADAPTIVE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\integration_setup.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\INTEGRATIONS-0.13.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\PERFORMANCE.md"; DestDir: "{app}"; Flags: ignoreversion

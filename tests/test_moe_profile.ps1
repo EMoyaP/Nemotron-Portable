@@ -32,3 +32,20 @@ Assert-Equal $p.Name Stable 'preserve disabled GPU in auto'
 $p=Get-UGIAExpertProfile -Runtime cuda12 -InstalledLayers 0 -Requested Hybrid -FreeMiB 8000
 Assert-Equal $p.Name Hybrid 'explicit hybrid with capable GPU'
 Write-Host 'MoE profile selection assertions passed.'
+
+$p=Get-UGIAExpertProfile -Runtime cuda12 -Requested AdvancedAdaptive -InstalledLayers 16 -FreeMiB 7400 -TotalMiB 8151 -FreeRamGiB 48 -WeightGiB 22
+Assert-Equal $p.Name AdvancedAdaptive 'explicit experimental profile'
+Assert-Equal $p.Layers 24 'incremental first candidate'
+Assert-Equal $p.CacheMiB 1024 'unchanged baseline cache'
+$p=Get-UGIAExpertProfile -Runtime cuda12 -Requested AdvancedAdaptive -ExplicitLayers 16 -ExpertCacheMiB 3072 -FreeMiB 7200 -TotalMiB 8151 -FreeRamGiB 48 -WeightGiB 22
+Assert-Equal $p.CacheMiB 3072 'explicit larger cache is not silently clamped'
+foreach ($case in @(
+    @{Runtime='cpu';TotalMiB=8151;FreeMiB=7200;FreeRamGiB=48;WeightGiB=22},
+    @{Runtime='cuda12';TotalMiB=8151;FreeMiB=6200;FreeRamGiB=48;WeightGiB=22},
+    @{Runtime='cuda12';TotalMiB=8151;FreeMiB=7200;FreeRamGiB=30;WeightGiB=22}
+)) {
+    $rejected=$false
+    try {Get-UGIAExpertProfile -Requested AdvancedAdaptive -InstalledLayers 16 @case | Out-Null} catch {$rejected=$true}
+    if (-not $rejected) {throw 'Unsafe advanced candidate accepted'}
+}
+Write-Host 'AdvancedAdaptive profile assertions passed.'

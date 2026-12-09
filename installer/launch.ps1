@@ -1,4 +1,4 @@
-param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU')][string]$MoeProfile='Auto',[ValidateRange(0,2048)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram,[switch]$TextOnly,[ValidateSet('Off','NgramSimple','NgramMapK','MTP')][string]$SpeculativeMode='Off',[ValidateRange(1,4)][int]$DraftTokens=2)
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU','AdvancedAdaptive')][string]$MoeProfile='Auto',[ValidateRange(0,3072)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram,[switch]$TextOnly,[ValidateSet('Off','NgramSimple','NgramMapK','MTP')][string]$SpeculativeMode='Off',[ValidateRange(1,4)][int]$DraftTokens=2)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
@@ -20,9 +20,7 @@ if ($TextOnly) {
 }
  . (Join-Path $PSScriptRoot 'moe-profile.ps1')
 $freeVram=if ($cfg.runtime -eq 'cuda12' -and $MoeProfile -notin @('CPU','Stable') -and $GpuLayers -ne 0) {Get-UGIAFreeVram} else {0}
-$profile=Get-UGIAExpertProfile -Requested $MoeProfile -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers -FreeMiB $freeVram -ExpertCacheMiB $ExpertCacheMiB
 $stable=Get-UGIAExpertProfile -Requested Stable -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers
-if ($MoeProfile -eq 'Hybrid' -and $profile.Name -ne 'Hybrid') {Write-Warning 'Perfil Hybrid no disponible con la GPU o VRAM actual; se usara el perfil seguro.'}
 if (-not $selected) {throw 'Modelo no instalado.'}
 $models=Join-Path $root 'models';$data=Join-Path $root 'data'
 foreach ($file in (@($cfg.shards)+@($cfg.projector))) {if (-not (Test-Path -LiteralPath (Join-Path $models $file.file))) {throw "Archivo faltante: $($file.file). Repara la instalación."}}
@@ -40,6 +38,20 @@ try {$cpuNames=@(Get-CimInstance Win32_Processor | ForEach-Object {$_.Name})} ca
 try {$gpuNames=@(Get-CimInstance Win32_VideoController | ForEach-Object {$_.Name})} catch {}
 $weightBytes=0
 foreach ($file in (@($cfg.shards)+@($cfg.projector))) {$weightBytes+=(Get-Item -LiteralPath (Join-Path $models $file.file)).Length}
+$totalVram=0
+if ($MoeProfile -eq 'AdvancedAdaptive') {
+    if ($ParallelAgents -eq 2 -or $TextOnly -or $SpeculativeMode -ne 'Off' -or $KvQ8 -or $ctx -ne 16384) {throw 'AdvancedAdaptive calibration requires 16384 context, f16 KV, vision loaded, one slot and speculative decoding off.'}
+    $sample=Get-UGIAVramSample
+    if ($null -eq $sample) {throw 'NVIDIA telemetry unavailable; use Hybrid.'}
+    $totalVram=$sample.TotalMiB
+    $freeVram=$sample.FreeMiB
+    if ($sample.TemperatureC -ge 80) {throw 'GPU already at or above the experimental thermal threshold.'}
+    $ParallelAgents=1
+    $NoDiskCache=$true
+    Write-Warning 'AdvancedAdaptive is an experimental candidate. Observe live RAM/VRAM/temperature; stop if limits are exceeded. No automatic promotion.'
+}
+$profile=Get-UGIAExpertProfile -Requested $MoeProfile -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers -FreeMiB $freeVram -ExpertCacheMiB $ExpertCacheMiB -TotalMiB $totalVram -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB)
+if ($MoeProfile -eq 'Hybrid' -and $profile.Name -ne 'Hybrid') {Write-Warning 'Perfil Hybrid no disponible con la GPU o VRAM actual; se usara el perfil seguro.'}
 $slots=Get-UGIAParallelSlots -Requested $ParallelAgents -Context $ctx -TotalRamGiB ([double]$cfg.ram_gib) -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB)
 if ($ParallelAgents -eq 2 -and $slots -ne 2) {Write-Warning 'Recursos insuficientes para dos slots; usando uno.'}
 $env:NEMOTRON_MODEL='qwen4-local';$env:NEMOTRON_LLM_PORT='8080';$env:NEMOTRON_PORT='8765'
@@ -109,7 +121,7 @@ try {
         $parallelArgs=if ($count -gt 1) {" --cont-batching --kv-unified-per-slot $perSlot"} else {''}
         $visionArgs=if ($TextOnly) {''} else {" --mmproj ""$proj"" --no-mmproj-offload"}
         $arguments="-m ""$gguf""$visionArgs --host 127.0.0.1 --port 8080 -c $ctx --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args+$perfArgs
-        $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} else {''}
+        $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} elseif ($chosen.Name -eq 'AdvancedAdaptive') {"-advanced-$($chosen.Layers)-$($chosen.CacheMiB)"} else {''}
         if ($count -gt 1) {$suffix+='-parallel'}
         if ($TextOnly) {$suffix+='-text-'+$SpeculativeMode}
         Write-Host "Qwen4: perfil $($chosen.Name), contexto total $ctx, slots $count, contexto por slot solicitado $perSlot, capas GPU $($chosen.Layers), cache expertos $($chosen.CacheMiB) MiB (solicitada)."
@@ -128,6 +140,7 @@ try {
         $p=Start-LocalModel $profile $slots
     } catch {
         if (Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue) {throw 'El puerto sigue ocupado; no se iniciara un segundo motor.'}
+        if ($MoeProfile -eq 'AdvancedAdaptive') {throw 'AdvancedAdaptive startup failed. No silent fallback; close and restart with Hybrid -Context 16384 -GpuLayers 16 -ExpertCacheMiB 1024 -ParallelAgents 1 -NoDiskCache.'}
         if ($SpeculativeMode -ne 'Off') {throw 'Experimental startup failed; inspect logs and restart with the baseline. No silent fallback.'}
         if ($slots -gt 1) {
             Write-Warning 'Arranque paralelo fallido; reintento con un slot.'

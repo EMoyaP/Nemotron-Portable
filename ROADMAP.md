@@ -110,3 +110,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.23.1 native lifecycle CI 48241979917 passed on Windows and Linux; general installer CI still running at inspection. 0.23.2 adds upstream PTY resize and Ctrl+C fixtures with child evidence on both platforms. Verify real results before proceeding to descendant cleanup, safe terminal integration, protected agent execution and model registry/utility panel. No model or hardware change.
+
+
+0.23.2 native Windows/Linux CI 48242332152 passed including native PTY resize and Ctrl+C. 0.23.3 adds fixed descendant cleanup checks for terminate/timeout and session reuse. Verify results before manual terminal UI integration (separate authorization from agents, reviewed terminal component), then model registry and utility panel; native autonomous isolation and real target model acceptance remain gates.

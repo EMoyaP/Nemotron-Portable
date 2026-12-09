@@ -19,7 +19,10 @@ class Fake:
         self.sent.append(msg);p=msg["params"];m=msg["method"]
         if m=="command/exec":
             self.active=(msg["id"],p["processId"])
-            if p.get("tty"):
+            if p["processId"].endswith(("tree_terminate","tree_timeout")):
+                self.delta(b"UGIA_TREE:1234,1235,1236\n",p["processId"])
+                if p["timeoutMs"]==6000:self.final(124)
+            elif p.get("tty"):
                 ready=(b"UGIA_PTY_READY:80x24\r\n" if p["processId"].endswith("resize")
                        else b"UGIA_PTY_INTERRUPT_READY\r\n")
                 self.delta(b"\x1b[?25h"+ready,p["processId"])
@@ -113,6 +116,32 @@ class LifecycleTests(unittest.TestCase):
     def test_terminal_marker_control_sequences(self):
         self.assertTrue(c.marker(b"\x1b[?25hUGIA_PTY_SIGINT\r\n",b"UGIA_PTY_SIGINT"))
         self.assertFalse(c.marker(b"UGIA_PTY_SIGINT",b"UGIA_PTY_SIGINT"))
+    def test_tree_terminate_and_timeout(self):
+        for kind in ("tree_terminate","tree_timeout"):
+            observed=[]
+            def state(pid):
+                observed.append(pid)
+                return "running" if len(observed)<=3 else "gone"
+            f=Fake();s=c.Lifecycle(f)
+            result=s.stop_tree(self.root,kind,state)
+            self.assertTrue(result["all_inactive"])
+            self.assertTrue(result["all_reaped"])
+            self.assertEqual(observed[:3],[1234,1235,1236])
+            self.assertEqual(f.sent[0]["params"]["command"][-2:],[c.TREE_CHILD,c.TREE_GRANDCHILD])
+    def test_tree_zombie_is_not_reaped(self):
+        seen=[]
+        def state(pid):
+            seen.append(pid)
+            return "running" if len(seen)<=3 else ("zombie" if pid==1236 else "gone")
+        r=c.Lifecycle(Fake()).stop_tree(self.root,"tree_terminate",state)
+        self.assertTrue(r["all_inactive"])
+        self.assertFalse(r["all_reaped"])
+        self.assertEqual(r["final_states"]["grandchild"],"zombie")
+    def test_tree_duplicate_identity_rejected(self):
+        with self.assertRaises(ValueError):c.tree_pids(b"UGIA_TREE:1234,1234,1236\n")
+        self.assertIsNone(c.tree_pids(b"UGIA_TREE:1234,1235"))
+    def test_tree_requires_initial_activity(self):
+        with self.assertRaises(ValueError):c.Lifecycle(Fake()).stop_tree(self.root,"tree_terminate",lambda pid:"gone")
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

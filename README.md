@@ -221,3 +221,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.23.2 — native interactive terminal acceptance
 0.23.1 native Windows/Linux lifecycle CI passed. Add fixed native PTY input, resize, Ctrl+C signal handler and post-PTY session reuse tests on both platforms. No production terminal yet; new CI pending. See WINDOWS-PARITY.md.
+
+
+## 0.23.3 — native descendant process acceptance
+0.23.2 native Windows/Linux PTY CI passed. New fixed three-generation process fixtures verify explicit termination and timeout against OS process state, distinguishing inactive zombies from reaped processes. New CI pending; no production terminal yet. See WINDOWS-PARITY.md.

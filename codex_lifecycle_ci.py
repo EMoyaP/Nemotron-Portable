@@ -50,6 +50,37 @@ print('UGIA_PTY_INTERRUPT_READY',flush=True)
 while True:
     time.sleep(.05)
 """
+# Fixed three-generation process fixture. All processes self-expire even if
+# upstream cancellation fails. No detached process flags or external commands.
+TREE_GRANDCHILD="import time;time.sleep(25)"
+TREE_CHILD="""import os,subprocess,sys,time
+grandchild=subprocess.Popen([sys.executable,'-I','-S','-B','-c',sys.argv[2]],
+    stdin=subprocess.DEVNULL)
+print('UGIA_TREE:'+sys.argv[1]+','+str(os.getpid())+','+str(grandchild.pid),flush=True)
+try:
+    time.sleep(25)
+finally:
+    if grandchild.poll() is None:grandchild.terminate()
+    grandchild.wait(timeout=3)
+"""
+TREE_SCRIPT="""import os,subprocess,sys,time
+child=subprocess.Popen([sys.executable,'-I','-S','-B','-c',sys.argv[1],
+    str(os.getpid()),sys.argv[2]],stdin=subprocess.DEVNULL)
+try:
+    time.sleep(25)
+finally:
+    if child.poll() is None:child.terminate()
+    child.wait(timeout=3)
+"""
+TREE_MARKER=re.compile(rb"UGIA_TREE:([1-9][0-9]{0,9}),([1-9][0-9]{0,9}),([1-9][0-9]{0,9})\n")
+def tree_pids(data):
+    match=TREE_MARKER.fullmatch(bytes(data))
+    if not match:return None
+    pids=tuple(int(x) for x in match.groups())
+    if len(set(pids))!=3 or any(p<=1 for p in pids):
+        raise ValueError("Invalid fixture process identities.")
+    return pids
+
 # PTYs can emit CRLF and terminal control sequences (especially ConPTY).
 # Inspect only the fixed, newline-terminated application markers, never echo.
 CSI=re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -94,15 +125,17 @@ class Lifecycle(ToolsSession):
         return self.collect(self.submit(method,params))
     def begin(self,workspace,kind,timeout):
         if self.process is not None or self.pending or self.results:raise ValueError("Fixture process already active.")
-        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt"}:raise ValueError("Unknown fixed fixture.")
+        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt","tree_terminate","tree_timeout"}:raise ValueError("Unknown fixed fixture.")
         self.process="ugia-lifecycle-"+kind
         self.output={"stdout":bytearray(),"stderr":bytearray()};self.deltas=0
         script={"stdin":INPUT_SCRIPT,"terminate":WAIT_SCRIPT,"timeout":WAIT_SCRIPT,
-                "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT}[kind]
+                "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT,
+                "tree_terminate":TREE_SCRIPT,"tree_timeout":TREE_SCRIPT}[kind]
         body={"command":[str(Path(sys.executable).resolve()),"-I","-S","-B","-c",script],
               "cwd":str(workspace),"sandboxPolicy":dict(self.policy),
               "env":{KEY_ENV:None},"timeoutMs":timeout,"outputBytesCap":16384,
               "processId":self.process,"streamStdoutStderr":True,"streamStdin":kind=="stdin"}
+        if kind.startswith("tree_"):body["command"].extend([TREE_CHILD,TREE_GRANDCHILD])
         if kind.startswith("pty_"):
             body.update({"tty":True,"streamStdin":True,"size":{"cols":80,"rows":24}})
         return self.submit("command/exec",body)
@@ -147,6 +180,33 @@ class Lifecycle(ToolsSession):
         if code!=42 or not marker(self.output["stdout"],b"UGIA_PTY_SIGINT") or self.output["stderr"] or elapsed>=12:
             raise ValueError("PTY Ctrl+C did not reach child SIGINT handler.")
         return {"exit_code":code,"signal_handler_observed":True,"seconds":round(elapsed,3)}
+    def stop_tree(self,workspace,kind,state=None):
+        if kind not in {"tree_terminate","tree_timeout"}:raise ValueError("Invalid tree fixture.")
+        if state is None:state=pid_state
+        start=time.monotonic()
+        ident=self.begin(workspace,kind,6000 if kind=="tree_timeout" else 15000)
+        self.wait_ready(ident,lambda b:tree_pids(b) is not None)
+        pids=tree_pids(self.output["stdout"])
+        if any(state(pid)!="running" for pid in pids):
+            raise ValueError("Cannot verify all three fixture processes are active before stop.")
+        if kind=="tree_terminate":
+            self.request("command/exec/terminate",{"processId":self.process})
+        code=self.finish(ident)
+        elapsed=time.monotonic()-start
+        if code==0 or elapsed>=12 or tree_pids(self.output["stdout"])!=pids or self.output["stderr"]:
+            raise ValueError("Unexpected process-tree final result.")
+        deadline=time.monotonic()+3
+        states=[state(pid) for pid in pids]
+        while "running" in states and time.monotonic()<deadline:
+            time.sleep(.025)
+            states=[state(pid) for pid in pids]
+        if any(s not in {"gone","zombie"} for s in states):
+            raise ValueError("A fixture descendant remains active after native stop.")
+        # Linux containers may retain an already exited orphan as a zombie if
+        # their PID 1 has not reaped it. Report that separately, never as reaped.
+        return {"exit_code":code,"seconds":round(elapsed,3),"processes_observed":3,
+                "all_inactive":True,"all_reaped":all(s=="gone" for s in states),
+                "final_states":dict(zip(("parent","child","grandchild"),states))}
     def stop_fixture(self,workspace,kind,alive=None):
         if kind not in {"terminate","timeout"}:raise ValueError("Invalid stop fixture.")
         start=time.monotonic()
@@ -191,6 +251,18 @@ def pid_alive(pid):
     except ProcessLookupError:return False
     except PermissionError:return True
     return True
+
+def pid_state(pid):
+    if sys.platform=="linux":
+        try:
+            # comm can contain spaces and parentheses; state follows final ')'.
+            data=Path("/proc")/str(pid)/"stat"
+            fields=data.read_text(encoding="utf-8").rsplit(")",1)[1].split()
+            if not fields:raise ValueError("Invalid proc stat.")
+            return "zombie" if fields[0]=="Z" else "running"
+        except (FileNotFoundError,ProcessLookupError):
+            return "gone"
+    return "running" if pid_alive(pid) else "gone"
 
 def remove_fixture(root,remove=shutil.rmtree,sleep=time.sleep):
     """Retry transient Windows file locks, never report an incomplete cleanup as success."""
@@ -237,7 +309,10 @@ def run(binary,windows_fixture=False):
                              ("post_stop_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("pty_resize",lambda:session.pty_resize(workspace)),
                              ("pty_ctrl_c",lambda:session.pty_interrupt(workspace)),
-                             ("post_pty_reuse",lambda:session.stdin_roundtrip(workspace))):
+                             ("post_pty_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("tree_terminate",lambda:session.stop_tree(workspace,"tree_terminate")),
+                             ("tree_timeout",lambda:session.stop_tree(workspace,"tree_timeout")),
+                             ("post_tree_reuse",lambda:session.stdin_roundtrip(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"
         except Exception as exc:

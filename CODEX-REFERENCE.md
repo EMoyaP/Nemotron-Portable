@@ -43,3 +43,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.23.2 reuses upstream PTY creation, input and resize RPCs rather than a new terminal backend. Native 0.23.1 lifecycle CI passed on Windows and Linux. Child-observed dimensions and SIGINT fixture added; actual new CI pending. No production permission change.
+
+
+0.23.2 native Windows/Linux PTY resize and Ctrl+C CI passed. 0.23.3 extends upstream native terminate/timeout acceptance to three-generation process trees. No replacement process manager added; new actual CI pending.

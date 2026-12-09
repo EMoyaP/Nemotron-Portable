@@ -16,6 +16,7 @@ from code_intelligence import CodeIndex
 import web_knowledge as web
 import build_engine as build
 from document_memory import fingerprint
+from execution_log import capture as capture_execution
 
 MAX_STEPS = 48
 DEFAULT_STEPS = 12
@@ -149,6 +150,7 @@ class AgentRun:
         self.plan = []
         self.events = []
         self.observations = []
+        self.last_execution = None
         self.summary = ""
         self.pending = None
         self.edits = Plans()
@@ -408,6 +410,7 @@ class AgentRun:
                 raise ValueError("Invalid or consumed approval.")
             p=self.pending
             self.pending=None
+            self.last_execution=None
             self.state="ready"
             try:
                 if not allow:
@@ -441,6 +444,7 @@ class AgentRun:
                         result=self.mcp.approve(p["token"])
                         if p["kind"]=="mcp_list":
                             self.mcp_catalog[p["detail"]]={t["name"] for t in result["tools"]}
+                    if p["kind"] in {"build","test"}:self.last_execution=capture_execution(p["kind"],result)
                     self.event("approved_"+p["kind"],p["detail"],result)
             except Exception as e:
                 self.event("error",p["detail"],{"error":str(e)[:350]})

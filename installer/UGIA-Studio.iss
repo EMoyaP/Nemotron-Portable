@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.23.5
+AppVersion=0.23.6
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -23,6 +23,7 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 [Files]
 Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\manual_terminal.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\execution_log.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\MANUAL-TERMINAL.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\model_policy.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\UI-DESIGN.md"; DestDir: "{app}"; Flags: ignoreversion

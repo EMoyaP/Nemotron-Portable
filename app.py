@@ -171,7 +171,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted(): return self.respond(403,{'error':'Origen no permitido'})
         path=urlparse(self.path).path
         if path=='/':
-            b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
+            b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
+        if path in ('/vendor/xterm.js','/vendor/xterm.css'):
+            name=path.rsplit('/',1)[1]
+            asset=BASE/'static'/'vendor'/name
+            if not asset.is_file():return self.respond(404,{'error':'Optional offline terminal assets not installed'})
+            data=asset.read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type','text/javascript; charset=utf-8' if name.endswith('.js') else 'text/css; charset=utf-8')
+            self.send_header('Content-Length',str(len(data)))
+            self.send_header('X-Content-Type-Options','nosniff')
+            self.end_headers(); self.wfile.write(data); return
         if path=='/api/terminal/status':
             try:
                 project=WORKSPACES.resolve(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
@@ -424,7 +434,11 @@ class Handler(BaseHTTPRequestHandler):
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):
                 run=AGENTS.get(x.get('id'))
                 if path=='/api/agent/step': result=run.step(lambda messages:agent_infer(messages,run.id))
-                elif path=='/api/agent/decide': result=run.decide(x.get('decision'),x.get('allow'))
+                elif path=='/api/agent/decide':
+                    with run.lock:
+                        result=run.decide(x.get('decision'),x.get('allow'))
+                        if run.last_execution is not None:
+                            result=dict(result,execution_log=run.last_execution,execution_workspace=WORKSPACES.identifier(run.project))
                 elif path=='/api/agent/cancel': result=run.cancel()
                 else:
                     with run.lock: result=run.view()

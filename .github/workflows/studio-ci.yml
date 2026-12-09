@@ -40,6 +40,8 @@ jobs:
       - name: Test parallel profile selection
         shell: pwsh
         run: ./tests/test_parallel_profile.ps1
+      - name: Provision verified offline xterm assets
+        run: python installer/provision-terminal-assets.py
       - name: Compile setup
         shell: pwsh
         run: |

@@ -17,6 +17,7 @@ from codex_sandbox_probe import clean_env, verify_binary
 from codex_native_ci import digest, RELEASE, RELEASE_SOURCE, KEY
 from codex_native_tools_ci import ToolsSession, EXTERNAL_POLICY
 from codex_pty_channel import PtyChannel
+from terminal_session import TerminalSession
 
 WINDOWS_SHA="ce1945eb440b5481ed1233ebaf32b7056ee7e4e452fa62ffe1cbfb26103cdee0"
 READY=b"READY\n"
@@ -259,6 +260,54 @@ class Lifecycle(ToolsSession):
         if code==0 or not channel.finished or channel.close()!=code:
             raise ValueError("Native channel close not confirmed.")
         return {"exit_code":code,"close_confirmed":True,"idempotent_close":True}
+    def leased_pty_tree(self,workspace,state=None):
+        """Fixed PTY tree, synthetic local consent, actual native lease cleanup."""
+        if state is None:state=pid_state
+        def factory(project):
+            return PtyChannel(self,self.begin(project,"pty_disconnect",15000))
+        # The CI operator approves fixed commands only; no native dialog claimed.
+        lease=TerminalSession.open(lambda ident:workspace,"ci-fixture",
+            lambda project:project==workspace,factory,consent=True,
+            idle_seconds=2,max_seconds=12)
+        token=lease.credential()
+        output=bytearray()
+        while pty_tree_pids(output) is None:
+            frame=lease.read("ci-fixture",token,.1)
+            output.extend(base64.b64decode(frame["stdout"],validate=True))
+            if frame["finished"] or lease.state!="active":
+                raise ValueError("PTY lease fixture exited before readiness.")
+            lease.heartbeat("ci-fixture",token)
+        pids=pty_tree_pids(output)
+        if any(state(pid)!="running" for pid in pids):
+            raise ValueError("PTY lease fixture not active.")
+        try:
+            lease.heartbeat("other-workspace",token)
+        except ValueError:pass
+        else:raise ValueError("Cross-workspace lease accepted.")
+        # No browser heartbeat now. Drive expiry from the trusted owner
+        # without sending additional commands or waiting for native timeout.
+        start=time.monotonic()
+        while lease.state=="active" and time.monotonic()-start<5:
+            lease.expire()
+            if lease.state=="active":time.sleep(.025)
+        if lease.state!="expired" or lease.exit_code==0:
+            raise ValueError("PTY lease expiry not confirmed.")
+        deadline=time.monotonic()+3
+        states=[state(pid) for pid in pids]
+        while "running" in states and time.monotonic()<deadline:
+            time.sleep(.025)
+            states=[state(pid) for pid in pids]
+        if any(s not in {"gone","zombie"} for s in states):
+            raise ValueError("Expired terminal lease left active descendants.")
+        try:
+            lease.write("ci-fixture",token,b"x")
+        except ValueError:pass
+        else:raise ValueError("Expired terminal credential accepted.")
+        return {"processes_observed":3,"all_inactive":True,
+                "all_reaped":all(s=="gone" for s in states),
+                "cross_workspace_denied":True,"expired_credential_denied":True,
+                "state":lease.state,"exit_code":lease.exit_code,
+                "seconds":round(time.monotonic()-start,3)}
     def disconnect_tree(self,workspace,state=None,clock=time.monotonic,sleep=time.sleep):
         """Observe actual PTY descendants after client EOF, before fallback cleanup.
 
@@ -424,6 +473,8 @@ def run(binary,windows_fixture=False):
                              ("incremental_pty_channel",lambda:session.incremental_pty(workspace)),
                              ("explicit_pty_channel_close",lambda:session.channel_close(workspace)),
                              ("post_channel_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("leased_pty_tree_expiry",lambda:session.leased_pty_tree(workspace)),
+                             ("post_lease_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("pty_disconnect_tree",lambda:session.disconnect_tree(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"

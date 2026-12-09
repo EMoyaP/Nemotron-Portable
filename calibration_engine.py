@@ -46,7 +46,7 @@ def profile():
     if not isinstance(obj,dict):raise ValueError("Invalid launch profile.")
     # Only non-secret launcher fields, never paths or credentials.
     return {k:obj.get(k) for k in ("runtime_tag","runtime","model_hashes","context","slots","moe","gpu_layers",
-        "expert_cache_mib","kv_type","threads","batch_threads","batch_size","microbatch","ngram","speculative_mode","draft_tokens","text_only","cpu","gpu")}
+        "expert_cache_mib","expert_cpu_share","expert_load_mode","kv_type","threads","batch_threads","batch_size","microbatch","ngram","speculative_mode","draft_tokens","text_only","cpu","gpu")}
 
 def idle_slots(slots):
     """Fail closed for interactive smoke test; not an external-client lease."""

@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.24.6
+AppVersion=0.24.7
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -61,6 +61,8 @@ Source: "..\SPECULATIVE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\calibrate.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\CALIBRATION.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\ADVANCED-ADAPTIVE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\moe_tune.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\vendor\llama-moe-tune\*"; DestDir: "{app}\vendor\llama-moe-tune"; Flags: ignoreversion
 Source: "..\integration_setup.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\INTEGRATIONS-0.13.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\PERFORMANCE.md"; DestDir: "{app}"; Flags: ignoreversion

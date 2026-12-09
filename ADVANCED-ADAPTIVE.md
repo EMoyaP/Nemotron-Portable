@@ -61,3 +61,42 @@ not highest VRAM use. Retain the baseline if no stable improvement is measured.
 
 Rollback: close experimental Studio normally, relaunch baseline command.
 No persistent hardware config change or automatic profile promotion in 0.24.6.
+
+
+## 0.24.7 — calibrate actual MoE cache routing
+
+Reuse MIT-licensed llama.cpp b12973's official moe-cache-tune.py, vendored
+with modifications in vendor/llama-moe-tune/ (exact upstream revision
+59b716523f1ba73be12a9f0f51eb4c072b7fa523; see LICENSE). Run only from
+the configured Windows Studio root with both Studio and model closed,
+supervised by the operator. Uses existing weights and projector; no
+downloads, no external inference.
+
+    python moe_tune.py --gpu-layers 16 --max-mib 2048 --load-mode mmap --confirm-supervised
+
+Use the configured Python from studio-config.json if necessary.
+The adapted tuner caps both measured cache sizes (not just predictions),
+samples GPU/RAM during each server process and aborts its owned process if
+a sample violates the limits or telemetry fails. Sampled limits cannot
+guarantee that short transients stay within limits. Startup and inference
+HTTP calls are bounded (HTTP socket timeout is not a strict wall deadline).
+The mmap warmup is a local sequential read before the server starts;
+still requires supervision. CPU temperature/paging and other workloads
+remain operator-supervised. No automatic adoption.
+Uses fresh report directory under data/moe-calibration; raw synthetic
+routing traces, logs and samples stay local. Keep disk space available.
+The official routine performs two generations per candidate, six
+candidate configurations and may repeat slow runs; this is a substantial
+benchmark, not a quick smoke test. Use --max-mib 3072 only after the
+smaller cap passes safely. Try --load-mode none separately if RAM allows.
+
+Use measured or predicted recommendations only as hypotheses. If a
+recommended cache is not a multiple of 64 MiB, round down and remeasure.
+For example (illustrative, not measured on Lenovo):
+
+    powershell -NoProfile -File .\installer\launch.ps1 -MoeProfile AdvancedAdaptive -Context 16384 -GpuLayers 16 -ExpertCacheMiB 1536 -ExpertCpuShare 0.95 -ExpertLoadMode mmap -ParallelAgents 1 -NoDiskCache
+
+The requested share and load mode are included in launch metadata.
+Do not promote until the exact-text, multimodal and physical-agent acceptance
+tests pass and measured latency improves. --n-cpu-moe is a separate future
+experiment, not changed here. No claim of 20–25 tokens/s.

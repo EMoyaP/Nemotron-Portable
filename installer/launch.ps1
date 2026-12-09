@@ -1,4 +1,4 @@
-param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU','AdvancedAdaptive')][string]$MoeProfile='Auto',[ValidateRange(0,3072)][int]$ExpertCacheMiB=0,[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram,[switch]$TextOnly,[ValidateSet('Off','NgramSimple','NgramMapK','MTP')][string]$SpeculativeMode='Off',[ValidateRange(1,4)][int]$DraftTokens=2)
+param([ValidateRange(1024,131072)][int]$Context=32768,[ValidateRange(-1,40)][int]$GpuLayers=-1,[switch]$NoDiskCache,[switch]$KvQ8,[ValidateSet('Auto','Hybrid','Stable','CPU','AdvancedAdaptive')][string]$MoeProfile='Auto',[ValidateRange(0,3072)][int]$ExpertCacheMiB=0,[ValidateRange(0.0,1.0)][double]$ExpertCpuShare=0,[ValidateSet('mmap','none')][string]$ExpertLoadMode='mmap',[ValidateRange(0,2)][int]$ParallelAgents=0,[switch]$NoAgentCache,[ValidateRange(0,128)][int]$Threads=0,[ValidateRange(0,128)][int]$BatchThreads=0,[ValidateRange(0,8192)][int]$BatchSize=0,[ValidateRange(0,2048)][int]$MicroBatchSize=0,[switch]$ExperimentalNgram,[switch]$TextOnly,[ValidateSet('Off','NgramSimple','NgramMapK','MTP')][string]$SpeculativeMode='Off',[ValidateRange(1,4)][int]$DraftTokens=2)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $cfg=Get-Content -LiteralPath (Join-Path $root 'studio-config.json') -Raw|ConvertFrom-Json
@@ -50,7 +50,7 @@ if ($MoeProfile -eq 'AdvancedAdaptive') {
     $NoDiskCache=$true
     Write-Warning 'AdvancedAdaptive is an experimental candidate. Observe live RAM/VRAM/temperature; stop if limits are exceeded. No automatic promotion.'
 }
-$profile=Get-UGIAExpertProfile -Requested $MoeProfile -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers -FreeMiB $freeVram -ExpertCacheMiB $ExpertCacheMiB -TotalMiB $totalVram -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB)
+$profile=Get-UGIAExpertProfile -Requested $MoeProfile -Runtime $cfg.runtime -InstalledLayers ([int]$cfg.gpu_layers) -ExplicitLayers $GpuLayers -FreeMiB $freeVram -ExpertCacheMiB $ExpertCacheMiB -TotalMiB $totalVram -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB) -ExpertCpuShare $ExpertCpuShare -ExpertLoadMode $ExpertLoadMode
 if ($MoeProfile -eq 'Hybrid' -and $profile.Name -ne 'Hybrid') {Write-Warning 'Perfil Hybrid no disponible con la GPU o VRAM actual; se usara el perfil seguro.'}
 $slots=Get-UGIAParallelSlots -Requested $ParallelAgents -Context $ctx -TotalRamGiB ([double]$cfg.ram_gib) -FreeRamGiB $freeRamGiB -WeightGiB ($weightBytes/1GB)
 if ($ParallelAgents -eq 2 -and $slots -ne 2) {Write-Warning 'Recursos insuficientes para dos slots; usando uno.'}
@@ -113,7 +113,7 @@ try {
         $env:UGIA_MOE_CACHE_MIB=[string]$chosen.CacheMiB
         $env:UGIA_GPU_LAYERS=[string]$chosen.Layers
         $env:UGIA_PARALLEL_SLOTS=[string]$count
-        $env:UGIA_CALIBRATION_PROFILE=(@{runtime_tag=$cfg.runtime_tag;runtime=$cfg.runtime;model_hashes=@(@($cfg.shards)+@($cfg.projector)|ForEach-Object {$_.sha256});context=$ctx;slots=$count;moe=$chosen.Name;gpu_layers=$chosen.Layers;expert_cache_mib=$chosen.CacheMiB;kv_type=$cacheType;threads=$Threads;batch_threads=$BatchThreads;batch_size=$BatchSize;microbatch=$MicroBatchSize;ngram=($SpeculativeMode -in @('NgramSimple','NgramMapK'));speculative_mode=$SpeculativeMode;draft_tokens=if ($SpeculativeMode -eq 'MTP') {$DraftTokens} else {0};text_only=[bool]$TextOnly;cpu=$cpuNames;gpu=$gpuNames}|ConvertTo-Json -Compress -Depth 4)
+        $env:UGIA_CALIBRATION_PROFILE=(@{runtime_tag=$cfg.runtime_tag;runtime=$cfg.runtime;model_hashes=@(@($cfg.shards)+@($cfg.projector)|ForEach-Object {$_.sha256});context=$ctx;slots=$count;moe=$chosen.Name;gpu_layers=$chosen.Layers;expert_cache_mib=$chosen.CacheMiB;expert_cpu_share=if ($chosen.Name -eq 'AdvancedAdaptive') {$chosen.CpuShare} else {'0'};expert_load_mode=if ($chosen.Name -eq 'AdvancedAdaptive') {$chosen.LoadMode} else {'mmap'};kv_type=$cacheType;threads=$Threads;batch_threads=$BatchThreads;batch_size=$BatchSize;microbatch=$MicroBatchSize;ngram=($SpeculativeMode -in @('NgramSimple','NgramMapK'));speculative_mode=$SpeculativeMode;draft_tokens=if ($SpeculativeMode -eq 'MTP') {$DraftTokens} else {0};text_only=[bool]$TextOnly;cpu=$cpuNames;gpu=$gpuNames}|ConvertTo-Json -Compress -Depth 4)
         $effectiveSlotArgs=if ($count -eq 1) {$slotArgs} else {''}
         $env:UGIA_KV_DISK=if ($effectiveSlotArgs) {'1'} else {'0'}
         $env:UGIA_KV_FINGERPRINT=if ($effectiveSlotArgs) {$baseFingerprint+'|'+$chosen.Args} else {''}
@@ -121,7 +121,7 @@ try {
         $parallelArgs=if ($count -gt 1) {" --cont-batching --kv-unified-per-slot $perSlot"} else {''}
         $visionArgs=if ($TextOnly) {''} else {" --mmproj ""$proj"" --no-mmproj-offload"}
         $arguments="-m ""$gguf""$visionArgs --host 127.0.0.1 --port 8080 -c $ctx --alias qwen4-local --jinja --flash-attn auto --parallel $count --cache-ram 0 -ctk $cacheType -ctv $cacheType$effectiveSlotArgs$parallelArgs"+$chosen.Args+$perfArgs
-        $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} elseif ($chosen.Name -eq 'AdvancedAdaptive') {"-advanced-$($chosen.Layers)-$($chosen.CacheMiB)"} else {''}
+        $suffix=if ($chosen.Name -eq 'Hybrid') {'-hybrid'} elseif ($chosen.Name -eq 'AdvancedAdaptive') {"-advanced-$($chosen.Layers)-$($chosen.CacheMiB)-$($chosen.CpuShare)-$($chosen.LoadMode)"} else {''}
         if ($count -gt 1) {$suffix+='-parallel'}
         if ($TextOnly) {$suffix+='-text-'+$SpeculativeMode}
         Write-Host "Qwen4: perfil $($chosen.Name), contexto total $ctx, slots $count, contexto por slot solicitado $perSlot, capas GPU $($chosen.Layers), cache expertos $($chosen.CacheMiB) MiB (solicitada)."

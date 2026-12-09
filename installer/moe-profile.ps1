@@ -9,8 +9,11 @@ function Get-UGIAExpertProfile {
         [int]$ExpertCacheMiB=0,
         [int]$TotalMiB=0,
         [double]$FreeRamGiB=0,
-        [double]$WeightGiB=0
+        [double]$WeightGiB=0,
+        [ValidateRange(0.0,1.0)][double]$ExpertCpuShare=0,
+        [ValidateSet('mmap','none')][string]$ExpertLoadMode='mmap'
     )
+    if ($Requested -ne 'AdvancedAdaptive' -and ($ExpertCpuShare -ne 0 -or $ExpertLoadMode -ne 'mmap')) {throw 'Expert tuning requires AdvancedAdaptive.'}
     $baseline=if ($ExplicitLayers -ge 0) {$ExplicitLayers} else {[math]::Max(0,$InstalledLayers)}
     if ($Requested -eq 'AdvancedAdaptive' -and ($Runtime -ne 'cuda12' -or $ExplicitLayers -eq 0)) {throw 'AdvancedAdaptive requires CUDA12 and positive GPU layers.'}
     if ($Runtime -ne 'cuda12' -or $Requested -eq 'CPU' -or $ExplicitLayers -eq 0) {
@@ -24,11 +27,12 @@ function Get-UGIAExpertProfile {
         }
         $layers=if ($ExplicitLayers -gt 0) {$ExplicitLayers} else {24}
         $cache=if ($ExpertCacheMiB -gt 0) {$ExpertCacheMiB} else {1024}
-        if ($layers -notin @(16,24,32) -or $cache -notin @(1024,2048,3072)) {throw 'Unsupported AdvancedAdaptive calibration candidate.'}
+        if ($layers -notin @(16,24,32) -or $cache -lt 64 -or $cache -gt 3072 -or $cache % 64 -ne 0) {throw 'Unsupported AdvancedAdaptive calibration candidate.'}
+        $share=$ExpertCpuShare.ToString('0.00',[Globalization.CultureInfo]::InvariantCulture)
         if ($cache -gt [math]::Min(3072,$FreeMiB-3500)) {throw 'Insufficient startup VRAM headroom for requested expert cache.'}
         return [pscustomobject]@{
-            Name='AdvancedAdaptive';Layers=$layers;CacheMiB=$cache
-            Args=" -ngl $layers --cpu-moe --moe-cache-mib $cache --moe-cache-cpu-share 0 --load-mode mmap --lazy-mode auto"
+            Name='AdvancedAdaptive';Layers=$layers;CacheMiB=$cache;CpuShare=$share;LoadMode=$ExpertLoadMode
+            Args=" -ngl $layers --cpu-moe --moe-cache-mib $cache --moe-cache-cpu-share $share --load-mode $ExpertLoadMode --lazy-mode auto"
         }
     }
     # Stable preserves the original GPU layer allocation. Auto only attempts

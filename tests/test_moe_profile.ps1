@@ -49,3 +49,8 @@ foreach ($case in @(
     if (-not $rejected) {throw 'Unsafe advanced candidate accepted'}
 }
 Write-Host 'AdvancedAdaptive profile assertions passed.'
+
+$p=Get-UGIAExpertProfile -Runtime cuda12 -Requested AdvancedAdaptive -ExplicitLayers 16 -ExpertCacheMiB 1536 -ExpertCpuShare 0.95 -ExpertLoadMode none -FreeMiB 7200 -TotalMiB 8151 -FreeRamGiB 48 -WeightGiB 22
+Assert-Equal $p.CpuShare '0.95' 'calibrated CPU miss share'
+Assert-Equal $p.LoadMode none 'calibrated load mode'
+if ($p.Args -notmatch '--moe-cache-mib 1536 --moe-cache-cpu-share 0\.95 --load-mode none') {throw 'Calibrated MoE arguments missing'}

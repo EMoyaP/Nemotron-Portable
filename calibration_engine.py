@@ -48,7 +48,21 @@ def profile():
     return {k:obj.get(k) for k in ("runtime_tag","runtime","model_hashes","context","slots","moe","gpu_layers",
         "expert_cache_mib","kv_type","threads","batch_threads","batch_size","microbatch","ngram","speculative_mode","draft_tokens","text_only","cpu","gpu")}
 
-def run_case(name,api,port,budget,action_erase,model=None):
+def idle_slots(slots):
+    """Fail closed for interactive smoke test; not an external-client lease."""
+    if not isinstance(slots,list) or not 1<=len(slots)<=2:
+        raise ValueError("Expected one or two local inference slots.")
+    ids=set()
+    for slot in slots:
+        if not isinstance(slot,dict) or type(slot.get("id")) is not int or slot["id"] not in (0,1) or slot["id"] in ids:
+            raise ValueError("Unexpected local inference slot identity.")
+        if slot.get("is_processing") is not False:
+            raise ValueError("Local runtime is busy or does not report idle state.")
+        ids.add(slot["id"])
+    if 0 not in ids:raise ValueError("Benchmark slot unavailable.")
+    return next(s.get("n_ctx") for s in slots if s["id"]==0)
+
+def run_case(name,api,port,budget,action_erase,model=None,require_idle=False):
     messages,expected=workload(name)
     models=api("/v1/models",port=port).get("data",[])
     slots=api("/slots",port=port)
@@ -59,8 +73,10 @@ def run_case(name,api,port,budget,action_erase,model=None):
         if len(ids)!=1:raise ValueError("Explicit benchmark model required.")
         model=ids[0]
     model=require_model(models,model)
-    ctx=next((s.get("n_ctx") for s in slots if isinstance(s,dict) and s.get("id")==0),None)
+    ctx=idle_slots(slots) if require_idle else next((s.get("n_ctx") for s in slots if isinstance(s,dict) and s.get("id")==0),None)
     max_tokens=budget(messages,ctx,512,api,port)
+    if require_idle and idle_slots(api("/slots",port=port))!=ctx:
+        raise ValueError("Local slot context changed before inference.")
     if not action_erase():raise ValueError("Cannot clear benchmark slot.")
     try:
         start=time.monotonic()

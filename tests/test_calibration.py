@@ -41,6 +41,40 @@ class CalibrationTests(unittest.TestCase):
         self.assertEqual(len(erased),2)
         self.assertFalse(calls[-1][1]["cache_prompt"])
         self.assertIsNone(row["decode_tps"])
+    def test_idle_slot_validation(self):
+        idle={"id":0,"n_ctx":8192,"is_processing":False}
+        self.assertEqual(c.idle_slots([idle]),8192)
+        for slots in ([],[{"id":0,"n_ctx":8192}],[dict(idle,is_processing=True)],[idle,idle],[dict(idle,id=1)]):
+            with self.assertRaises(ValueError):c.idle_slots(slots)
+    def test_interactive_case_rechecks_idle_before_erase(self):
+        count=0
+        def api(path,payload=None,port=None):
+            nonlocal count
+            if path=="/v1/models":return {"data":[{"id":"local"}]}
+            if path=="/slots":
+                count+=1
+                return [{"id":0,"n_ctx":8192,"is_processing":count>1}]
+            raise AssertionError("Unexpected inference")
+        erased=[]
+        with self.assertRaises(ValueError):
+            c.run_case("copy",api,8080,lambda *a:512,lambda:erased.append(True),model="local",require_idle=True)
+        self.assertEqual(count,2)
+        self.assertFalse(erased)
+    def test_interactive_case_idle_and_cleanup(self):
+        _,expected=c.workload("copy")
+        calls=[]
+        def api(path,payload=None,port=None):
+            calls.append(path)
+            if path=="/v1/models":return {"data":[{"id":"local"}]}
+            if path=="/slots":return [{"id":0,"n_ctx":8192,"is_processing":False}]
+            return {"choices":[{"finish_reason":"stop","message":{"content":json.dumps(expected)}}]}
+        erased=[]
+        def erase():erased.append(True);return True
+        with patch.object(c,"profile",return_value=None):
+            row=c.run_case("copy",api,8080,lambda *a:512,erase,model="local",require_idle=True)
+        self.assertTrue(row["passed"])
+        self.assertEqual(calls.count("/slots"),2)
+        self.assertEqual(erased,[True,True])
     def test_invalid_case(self):
         with self.assertRaises(ValueError):c.workload("private project")
 if __name__=="__main__":unittest.main()

@@ -50,6 +50,33 @@ class TestLocal(unittest.TestCase):
                 store.catalog.return_value={"skills":[]}
                 status,_=app.Handler._do_POST(fake)
                 self.assertEqual(status,200)
+    def test_model_smoke_origin_consent_and_public_metrics(self):
+        class Fake:
+            path="/api/models/test"
+            def trusted(self):return True
+            def respond(self,status,payload):return status,payload
+        def request(body,origin):
+            fake=Fake()
+            data=json.dumps(body).encode()
+            fake.headers={"Content-Type":"application/json","Content-Length":str(len(data)),"Origin":origin}
+            fake.rfile=io.BytesIO(data)
+            return app.Handler._do_POST(fake)
+        origin=f"http://127.0.0.1:{app.PORT}"
+        result={"model":app.MODEL,"case":"copy","passed":True,"seconds":1.2,"prompt_tokens":15,"completion_tokens":12,"prompt_tps":20,"decode_tps":10,"slot_context":8192,"profile":{"private":"not for UI"}}
+        with patch.object(app,"API_KEY","fixture"),patch.object(app.MEMORY,"agent_owner",None),patch.object(app.calibration,"run_case",return_value=result) as run:
+            self.assertEqual(request({"consent":True},"https://example.invalid")[0],403)
+            self.assertEqual(request({"consent":False},origin)[0],400)
+            self.assertEqual(request({"consent":True,"prompt":"external"},origin)[0],400)
+            run.assert_not_called()
+            status,public=request({"consent":True},origin)
+            self.assertEqual(status,200)
+            self.assertTrue(public["passed"])
+            self.assertNotIn("profile",public)
+            self.assertEqual(run.call_args.args[0],"copy")
+            self.assertTrue(run.call_args.kwargs["require_idle"])
+        with patch.object(app,"API_KEY","fixture"),patch.object(app.MEMORY,"agent_owner",("fixture",8080)),patch.object(app.calibration,"run_case") as run:
+            self.assertEqual(request({"consent":True},origin)[0],400)
+            run.assert_not_called()
     def test_hidden(self):
         (app.ROOT/'.env').write_text('secret')
         with self.assertRaises(ValueError): app.read_project('.env')

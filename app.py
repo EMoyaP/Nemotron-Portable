@@ -285,6 +285,22 @@ class Handler(BaseHTTPRequestHandler):
                     result=responses_probe.run(responses_probe.LocalClient(LLM_PORT,API_KEY),MODEL)
                     return self.respond(200,result)
                 finally:MEMORY.lock.release()
+            if path=='/api/models/test':
+                # Fixed text-only workload, no prompt or path supplied by client.
+                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
+                    return self.respond(403,{'error':'Origen de prueba no permitido'})
+                if not isinstance(x,dict) or set(x)!={'consent'} or x['consent'] is not True:
+                    raise ValueError('La prueba requiere confirmación explícita.')
+                if not API_KEY:raise ValueError('Inicia Studio con el lanzador autenticado.')
+                if not MEMORY.lock.acquire(blocking=False):raise ValueError('Inferencia ocupada; termina el trabajo actual.')
+                try:
+                    if MEMORY.agent_owner is not None:
+                        raise ValueError('Hay una sesión de agente con caché activa; finalízala antes de probar el modelo.')
+                    result=calibration.run_case('copy',local_api,LLM_PORT,text_budget,
+                        lambda:MEMORY.erase(local_api,LLM_PORT),model=MODEL,require_idle=True)
+                    # No profile data, file paths, prompts or raw model output in UI.
+                    return self.respond(200,{k:result[k] for k in ('model','case','passed','seconds','prompt_tokens','completion_tokens','prompt_tps','decode_tps','slot_context')})
+                finally:MEMORY.lock.release()
             if path=='/api/calibration/case':
                 if x.get('consent') is not True:raise ValueError('Explicit benchmark consent required.')
                 if not API_KEY:raise ValueError('Start Studio with the standard launcher.')

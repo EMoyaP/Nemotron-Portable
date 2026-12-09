@@ -114,4 +114,40 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(self.run.state,"ready")
         self.plan()
         self.assertTrue(self.run.plan)
+    def test_strict_action_repair_and_fence(self):
+        replies=iter(["not JSON",'\x60\x60\x60json\n{"action":"plan","steps":["create"]}\n\x60\x60\x60'])
+        r=self.run.step(lambda messages:next(replies),repair=True)
+        self.assertEqual(r["plan"],["create"])
+        self.assertEqual(r["steps"],1)
+        self.assertEqual(r["events"][0]["diagnostic"]["code"],"invalid_json")
+    def test_duplicate_and_invalid_action(self):
+        r=self.run.step(lambda messages:'{"action":"plan","action":"plan","steps":["x"]}',repair=True)
+        self.assertEqual(r["state"],"failed")
+        self.assertEqual(r["diagnostic"]["code"],"duplicate_key")
+        self.assertIn("action",r["diagnostic"]["raw_preview"])
+    def test_plan_repair_exhaustion_no_write(self):
+        r=self.run.step(lambda messages:'{"action":"edit","path":"new.py","content":"x=1"}',repair=True)
+        self.assertEqual(r["state"],"failed")
+        self.assertEqual(r["diagnostic"]["code"],"plan_required")
+        self.assertFalse((self.root/"new.py").exists())
+    def test_physical_web_files_with_visible_approvals(self):
+        project=self.root/"hola-mundo-moderna";project.mkdir()
+        html='<link rel="stylesheet" href="styles.css"><button id="hello">Hola</button><script src="script.js"></script>'
+        (project/"index.html").write_text(html,encoding="utf-8")
+        run=AgentRun(project,"Create responsive website")
+        def step(action,**fields):
+            return run.step(lambda messages:json.dumps(dict(action=action,**fields)),repair=True)
+        self.assertTrue(step("plan",steps=["Inspect","Create CSS and JS","Verify"])["plan"])
+        for path,content in [("styles.css","body{display:grid;background:linear-gradient(45deg,blue,cyan)}"),("script.js",'document.querySelector("#hello").onclick=e=>e.target.textContent="Hola de nuevo";')]:
+            r=step("edit",path=path,content=content)
+            self.assertEqual(r["state"],"approval")
+            self.assertFalse((project/path).exists())
+            run.decide(r["approval"]["decision"],True)
+            self.assertEqual((project/path).read_text(encoding="utf-8"),content)
+        for path in ("index.html","styles.css","script.js"):step("read",path=path)
+        self.assertIn('href="styles.css"',(project/"index.html").read_text())
+        self.assertIn('src="script.js"',(project/"index.html").read_text())
+        r=step("finish",summary="Files exist and relative links verified.")
+        self.assertEqual(r["state"],"finished")
+        self.assertEqual(sum(e["action"]=="approved_edit" for e in r["events"]),2)
 if __name__=="__main__": unittest.main()

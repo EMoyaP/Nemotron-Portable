@@ -37,3 +37,23 @@ class Performance:
                 d[key+"_mean"]=round(sum(values)/len(values),3) if values else None
             output[kind]=d
         return {"window":len(rows),"by_kind":output,"note":"Native timing fields only when reported. Request duration includes local API overhead, not UI TTFT."}
+
+
+def inference_breakdown(result,elapsed,preflight):
+    usage=result.get("usage")
+    usage=usage if isinstance(usage,dict) else {}
+    timings=result.get("timings")
+    timings=timings if isinstance(timings,dict) else {}
+    def seconds(key):
+        value=number(timings.get(key))
+        return round(value/1000,4) if value is not None else None
+    total=number(elapsed);before=number(preflight)
+    prompt=seconds("prompt_ms");decode=seconds("predicted_ms")
+    return {"request_seconds":total,"preflight_seconds":before,
+            "native_prompt_seconds":prompt,"native_decode_seconds":decode,
+            "other_seconds":round(max(0,total-before-prompt-decode),4) if None not in (total,before,prompt,decode) else None,
+            "prompt_tokens":number(usage.get("prompt_tokens")),
+            "completion_tokens":number(usage.get("completion_tokens")),
+            "prompt_tps":number(timings.get("prompt_per_second")),
+            "decode_tps":number(timings.get("predicted_per_second")),
+            "note":"Last native request only; not TTFT or total step including retries. Other is residual, not an identified bottleneck."}

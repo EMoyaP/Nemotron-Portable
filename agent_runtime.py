@@ -17,6 +17,7 @@ import web_knowledge as web
 import build_engine as build
 from document_memory import fingerprint
 from execution_log import capture as capture_execution
+from agent_protocol import decode, ActionError, preview
 
 MAX_STEPS = 48
 DEFAULT_STEPS = 12
@@ -168,6 +169,8 @@ class AgentRun:
         self.shared_experiences = False
         self.lock = threading.RLock()
         self.touched = time.monotonic()
+        self.diagnostic = None
+        self.inference_metrics = None
     def event(self, action, detail, result=None):
         self.events.append({"step": self.steps, "action": action, "detail": str(detail)[:400]})
         if result is not None:
@@ -176,7 +179,8 @@ class AgentRun:
         return {"id":self.id,"state":self.state,"steps":self.steps,"limit":self.limit,
                 "plan":self.plan[:],"events":self.events[:],"summary":self.summary,
                 "approval":self.pending["public"] if self.pending else None,
-                "experiences":self.experiences[:]}
+                "experiences":self.experiences[:],"expected_action":"plan" if not self.plan else "one advertised action",
+                "diagnostic":self.diagnostic,"inference_metrics":self.inference_metrics}
     def prompt(self):
         fixed = {"objective":self.objective,"instructions":self.instructions,
                  "plan":self.plan,
@@ -380,25 +384,61 @@ class AgentRun:
             self.summary=text_value(obj["summary"],6000,"summary")
             self.state="finished"
             self.event(a,"Model reported completion; review evidence.")
-    def step(self, infer):
+    def record_failure(self,exc,raw,attempt,started,phase):
+        code=getattr(exc,"code",None) or (
+            "timeout" if isinstance(exc,TimeoutError) else
+            "tool_rejected" if phase=="execute" else "runtime_error")
+        detail=preview(str(exc),400) or type(exc).__name__
+        self.diagnostic={"code":code,"exception":type(exc).__name__,"message":detail,
+            "step":self.steps,"attempt":attempt,"phase":phase,
+            "seconds":round(time.monotonic()-started,3),
+            "raw_preview":preview(getattr(exc,"raw",None) if getattr(exc,"raw",None) is not None else raw)}
+        self.event("error",code+": "+detail,{"error":detail,"code":code})
+        self.events[-1]["diagnostic"]={k:v for k,v in self.diagnostic.items() if k!="raw_preview"}
+    def step(self, infer, repair=False):
         with self.lock:
             self.touched=time.monotonic()
-            if self.state!="ready":
-                raise ValueError("Run is not ready.")
+            if self.state!="ready":raise ValueError("Run is not ready.")
             if self.steps>=self.limit:
                 self.state="limit"
                 return self.view()
             self.steps+=1
+            started=time.monotonic()
+            self.diagnostic=None
+            self.inference_metrics=None
+            raw=None;attempt=1;phase="prompt"
             try:
                 messages=self.prompt()
-                obj=json.loads(infer(messages))
-                self.execute(obj)
-            except (ValueError,OSError,TypeError,KeyError,UnicodeError) as e:
-                self.event("error",type(e).__name__,{"error":str(e)[:350]})
-            except Exception:
+                obj=None
+                for attempt in range(1,3 if repair else 2):
+                    phase="infer";raw=None
+                    try:
+                        raw=infer(messages)
+                        phase="decode"
+                        obj=decode(raw,TOOLS,not self.plan)
+                        break
+                    except ActionError as exc:
+                        self.record_failure(exc,raw,attempt,started,phase)
+                        if not repair or attempt==2:break
+                        messages=messages+[{"role":"user","content":"Your previous action was rejected. "+str(exc)[:350]+
+                            " Return exactly one valid action JSON object, no prose. "+
+                            ('Example: {"action":"plan","steps":["Inspect files","Propose edits","Verify results"]}.' if not self.plan else "Use the advertised tool and exact fields.")}]
+                if obj is not None:
+                    phase="execute"
+                    self.execute(obj)
+                    self.diagnostic=None
+                elif repair:
+                    self.state="failed"
+                    self.summary="Action remained invalid after one repair attempt. Review diagnostic."
+            except (ValueError,OSError,TypeError,KeyError,UnicodeError) as exc:
+                self.record_failure(exc,raw,attempt,started,phase)
+                if isinstance(exc,TimeoutError) or (repair and phase!="execute"):
+                    self.state="failed"
+                    self.summary="Local inference failed. Review diagnostic."
+            except Exception as exc:
                 self.state="failed"
                 self.summary="Local inference or tool failed. Review the local runtime."
-                self.event("error","Unexpected local failure")
+                self.record_failure(exc,None,attempt,started,phase)
             if self.steps>=self.limit and self.state=="ready":
                 self.state="limit"
                 self.summary="Step budget exhausted; task may be incomplete."

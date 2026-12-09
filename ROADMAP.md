@@ -107,3 +107,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.23.0 installer CI 48168291601 passed and Linux native lifecycle in 48168291610 passed; Windows native lifecycle failed on locked plugin clone index during cleanup, with individual checks unreported. 0.23.1 disables plugin sync only in acceptance config and fixes cleanup reporting. Verify both jobs before expanding PTY lifecycle; Windows parity remains mandatory. Model/UI/provider gates unchanged.
+
+
+0.23.1 native lifecycle CI 48241979917 passed on Windows and Linux; general installer CI still running at inspection. 0.23.2 adds upstream PTY resize and Ctrl+C fixtures with child evidence on both platforms. Verify real results before proceeding to descendant cleanup, safe terminal integration, protected agent execution and model registry/utility panel. No model or hardware change.

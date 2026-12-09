@@ -19,11 +19,30 @@ class Fake:
         self.sent.append(msg);p=msg["params"];m=msg["method"]
         if m=="command/exec":
             self.active=(msg["id"],p["processId"])
-            if p["streamStdin"]:self.delta(c.READY,p["processId"])
+            if p.get("tty"):
+                ready=(b"UGIA_PTY_READY:80x24\r\n" if p["processId"].endswith("resize")
+                       else b"UGIA_PTY_INTERRUPT_READY\r\n")
+                self.delta(b"\x1b[?25h"+ready,p["processId"])
+            elif p["streamStdin"]:self.delta(c.READY,p["processId"])
             else:
                 self.delta(b"PID:1234\n",p["processId"])
                 if p["timeoutMs"]==4000:self.final(124)
+        elif m=="command/exec/resize":
+            if p["size"]!={"cols":100,"rows":35}:raise AssertionError()
+            self.result(msg["id"],{})
         elif m=="command/exec/write":
+            if p["processId"].endswith("pty_resize"):
+                assert base64.b64decode(p["deltaBase64"])==b"CHECK\r" and not p["closeStdin"]
+                self.delta(b"CHECK\r\n"+(b"UGIA_PTY_SIZE:80x24\r\n" if self.bad=="resize" else b"UGIA_PTY_SIZE:100x35\r\n"),p["processId"])
+                self.final(0)
+                self.result(msg["id"],{})
+                return
+            if p["processId"].endswith("pty_interrupt"):
+                assert base64.b64decode(p["deltaBase64"])==b"\x03" and not p["closeStdin"]
+                self.delta(b"^C"+(b"wrong\r\n" if self.bad=="interrupt" else b"UGIA_PTY_SIGINT\r\n"),p["processId"])
+                self.final(42)
+                self.result(msg["id"],{})
+                return
             if c.INPUT!=base64.b64decode(p["deltaBase64"]) or not p["closeStdin"]:raise AssertionError()
             self.delta(c.ECHO if self.bad!="echo" else b"wrong",p["processId"])
             # Deliberately receive the original exec reply before the write ack.
@@ -80,6 +99,20 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse(c.remove_fixture(target,remove,lambda _:None))
         self.assertEqual(remove.call_count,6)
         self.assertTrue(target.exists())
+    def test_pty_resize_and_child_evidence(self):
+        f=Fake();s=c.Lifecycle(f)
+        self.assertTrue(s.pty_resize(self.root)["child_observed_resize"])
+        self.assertEqual(f.sent[0]["params"]["size"],{"cols":80,"rows":24})
+        self.assertTrue(f.sent[0]["params"]["tty"])
+        self.assertEqual(f.sent[1]["method"],"command/exec/resize")
+        with self.assertRaises(ValueError):c.Lifecycle(Fake("resize")).pty_resize(self.root)
+    def test_pty_ctrl_c_requires_handler_evidence(self):
+        s=c.Lifecycle(Fake())
+        self.assertTrue(s.pty_interrupt(self.root)["signal_handler_observed"])
+        with self.assertRaises(ValueError):c.Lifecycle(Fake("interrupt")).pty_interrupt(self.root)
+    def test_terminal_marker_control_sequences(self):
+        self.assertTrue(c.marker(b"\x1b[?25hUGIA_PTY_SIGINT\r\n",b"UGIA_PTY_SIGINT"))
+        self.assertFalse(c.marker(b"UGIA_PTY_SIGINT",b"UGIA_PTY_SIGINT"))
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

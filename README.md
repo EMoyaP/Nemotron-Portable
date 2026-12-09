@@ -217,3 +217,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.23.1 — Windows lifecycle cleanup correction
 0.23.0 installer CI and Linux native lifecycle passed; Windows native fixture failed on a locked background plugin clone during cleanup. Disable plugin sync for fixed probes and preserve failure evidence with bounded cleanup retries. Windows rerun pending; no product feature removal. See WINDOWS-PARITY.md.
+
+
+## 0.23.2 — native interactive terminal acceptance
+0.23.1 native Windows/Linux lifecycle CI passed. Add fixed native PTY input, resize, Ctrl+C signal handler and post-PTY session reuse tests on both platforms. No production terminal yet; new CI pending. See WINDOWS-PARITY.md.

@@ -40,3 +40,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.23.1 reuses upstream native feature flags to prevent curated plugin synchronization in isolated acceptance probes. Reviewed release features/src/lib.rs and core-plugins/src/manager.rs. Windows cleanup regression fix; no duplicate plugin manager, no new production permissions.
+
+
+0.23.2 reuses upstream PTY creation, input and resize RPCs rather than a new terminal backend. Native 0.23.1 lifecycle CI passed on Windows and Linux. Child-observed dimensions and SIGINT fixture added; actual new CI pending. No production permission change.

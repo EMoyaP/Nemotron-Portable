@@ -24,6 +24,40 @@ ECHO=b"ECHO:"+INPUT
 INPUT_SCRIPT="import sys;sys.stdout.buffer.write(b'READY\\n');sys.stdout.buffer.flush();data=sys.stdin.buffer.read(256);sys.stdout.buffer.write(b'ECHO:'+data);sys.stdout.buffer.flush()"
 WAIT_SCRIPT="import os,sys,time;sys.stdout.buffer.write(('PID:'+str(os.getpid())+'\\n').encode());sys.stdout.buffer.flush();time.sleep(30);sys.stdout.buffer.write(b'UNEXPECTED_COMPLETION\\n');sys.stdout.buffer.flush()"
 
+PTY_SIZE_SCRIPT="""import os,sys,time
+def dimensions():
+    s=os.get_terminal_size(sys.stdout.fileno())
+    return f'{s.columns}x{s.lines}'
+if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    raise SystemExit(90)
+print('UGIA_PTY_READY:'+dimensions(),flush=True)
+if sys.stdin.readline().strip()!='CHECK':
+    raise SystemExit(91)
+deadline=time.monotonic()+3
+while dimensions()!='100x35' and time.monotonic()<deadline:
+    time.sleep(.025)
+print('UGIA_PTY_SIZE:'+dimensions(),flush=True)
+raise SystemExit(0 if dimensions()=='100x35' else 92)
+"""
+PTY_INTERRUPT_SCRIPT="""import signal,sys,time
+if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    raise SystemExit(90)
+def interrupted(signum,frame):
+    print('UGIA_PTY_SIGINT',flush=True)
+    raise SystemExit(42)
+signal.signal(signal.SIGINT,interrupted)
+print('UGIA_PTY_INTERRUPT_READY',flush=True)
+while True:
+    time.sleep(.05)
+"""
+# PTYs can emit CRLF and terminal control sequences (especially ConPTY).
+# Inspect only the fixed, newline-terminated application markers, never echo.
+CSI=re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+OSC=re.compile(rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
+def marker(data,value):
+    text=CSI.sub(b"",OSC.sub(b"",bytes(data))).replace(b"\r",b"")
+    return value+b"\n" in text
+
 class Lifecycle(ToolsSession):
     """Client-side RPC correlation; execution and process control stay upstream."""
     def __init__(self,transport,seconds=120,windows_fixture=False):
@@ -60,14 +94,17 @@ class Lifecycle(ToolsSession):
         return self.collect(self.submit(method,params))
     def begin(self,workspace,kind,timeout):
         if self.process is not None or self.pending or self.results:raise ValueError("Fixture process already active.")
-        if kind not in {"stdin","terminate","timeout"}:raise ValueError("Unknown fixed fixture.")
+        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt"}:raise ValueError("Unknown fixed fixture.")
         self.process="ugia-lifecycle-"+kind
         self.output={"stdout":bytearray(),"stderr":bytearray()};self.deltas=0
-        body={"command":[str(Path(sys.executable).resolve()),"-I","-S","-B","-c",
-              INPUT_SCRIPT if kind=="stdin" else WAIT_SCRIPT],
+        script={"stdin":INPUT_SCRIPT,"terminate":WAIT_SCRIPT,"timeout":WAIT_SCRIPT,
+                "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT}[kind]
+        body={"command":[str(Path(sys.executable).resolve()),"-I","-S","-B","-c",script],
               "cwd":str(workspace),"sandboxPolicy":dict(self.policy),
               "env":{KEY_ENV:None},"timeoutMs":timeout,"outputBytesCap":16384,
               "processId":self.process,"streamStdoutStderr":True,"streamStdin":kind=="stdin"}
+        if kind.startswith("pty_"):
+            body.update({"tty":True,"streamStdin":True,"size":{"cols":80,"rows":24}})
         return self.submit("command/exec",body)
     def wait_ready(self,ident,predicate):
         while not predicate(bytes(self.output["stdout"])):
@@ -88,6 +125,28 @@ class Lifecycle(ToolsSession):
         if code!=0 or bytes(self.output["stdout"])!=READY+ECHO or self.output["stderr"]:
             raise ValueError("Native stdin/EOF roundtrip mismatch.")
         return {"exit_code":code,"stdin_bytes":len(INPUT),"eof_verified":True}
+    def pty_resize(self,workspace):
+        ident=self.begin(workspace,"pty_resize",15000)
+        self.wait_ready(ident,lambda b:marker(b,b"UGIA_PTY_READY:80x24"))
+        self.request("command/exec/resize",{"processId":self.process,"size":{"cols":100,"rows":35}})
+        self.request("command/exec/write",{"processId":self.process,
+                     "deltaBase64":base64.b64encode(b"CHECK\r").decode("ascii"),"closeStdin":False})
+        code=self.finish(ident)
+        if code!=0 or not marker(self.output["stdout"],b"UGIA_PTY_SIZE:100x35") or self.output["stderr"]:
+            raise ValueError("PTY resize not observed by child.")
+        return {"exit_code":code,"initial_cols":80,"initial_rows":24,
+                "final_cols":100,"final_rows":35,"child_observed_resize":True}
+    def pty_interrupt(self,workspace):
+        start=time.monotonic()
+        ident=self.begin(workspace,"pty_interrupt",15000)
+        self.wait_ready(ident,lambda b:marker(b,b"UGIA_PTY_INTERRUPT_READY"))
+        self.request("command/exec/write",{"processId":self.process,
+                     "deltaBase64":base64.b64encode(b"\x03").decode("ascii"),"closeStdin":False})
+        code=self.finish(ident)
+        elapsed=time.monotonic()-start
+        if code!=42 or not marker(self.output["stdout"],b"UGIA_PTY_SIGINT") or self.output["stderr"] or elapsed>=12:
+            raise ValueError("PTY Ctrl+C did not reach child SIGINT handler.")
+        return {"exit_code":code,"signal_handler_observed":True,"seconds":round(elapsed,3)}
     def stop_fixture(self,workspace,kind,alive=None):
         if kind not in {"terminate","timeout"}:raise ValueError("Invalid stop fixture.")
         start=time.monotonic()
@@ -175,7 +234,10 @@ def run(binary,windows_fixture=False):
             for stage,fn in (("stdin_and_eof",lambda:session.stdin_roundtrip(workspace)),
                              ("explicit_terminate",lambda:session.stop_fixture(workspace,"terminate")),
                              ("native_timeout",lambda:session.stop_fixture(workspace,"timeout")),
-                             ("post_stop_reuse",lambda:session.stdin_roundtrip(workspace))):
+                             ("post_stop_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("pty_resize",lambda:session.pty_resize(workspace)),
+                             ("pty_ctrl_c",lambda:session.pty_interrupt(workspace)),
+                             ("post_pty_reuse",lambda:session.stdin_roundtrip(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"
         except Exception as exc:

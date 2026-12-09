@@ -150,4 +150,22 @@ class AgentTests(unittest.TestCase):
         r=step("finish",summary="Files exist and relative links verified.")
         self.assertEqual(r["state"],"finished")
         self.assertEqual(sum(e["action"]=="approved_edit" for e in r["events"]),2)
+    def test_running_cancel_discards_late_output(self):
+        import threading
+        entered=threading.Event();release=threading.Event()
+        def infer(messages):
+            entered.set()
+            if not release.wait(5):raise RuntimeError("fixture timeout")
+            return '{"action":"plan","steps":["late"]}'
+        result=[]
+        thread=threading.Thread(target=lambda:result.append(self.run.step(infer,repair=True)))
+        thread.start()
+        try:
+            self.assertTrue(entered.wait(2))
+            with self.run.lock:self.assertEqual(self.run.view()["state"],"running")
+            self.assertEqual(self.run.cancel()["state"],"cancelling")
+        finally:release.set();thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(result[0]["state"],"cancelled")
+        self.assertEqual(result[0]["plan"],[])
 if __name__=="__main__": unittest.main()

@@ -18,6 +18,7 @@ import build_engine as build
 from document_memory import fingerprint
 from execution_log import capture as capture_execution
 from agent_protocol import decode, ActionError, preview
+from agent_transport import Cancelled
 
 MAX_STEPS = 48
 DEFAULT_STEPS = 12
@@ -171,6 +172,10 @@ class AgentRun:
         self.touched = time.monotonic()
         self.diagnostic = None
         self.inference_metrics = None
+        self.cancel_event = threading.Event()
+        self.step_started = None
+        self.step_timeout = 300
+        self.cleanup_warning = None
     def event(self, action, detail, result=None):
         self.events.append({"step": self.steps, "action": action, "detail": str(detail)[:400]})
         if result is not None:
@@ -180,7 +185,9 @@ class AgentRun:
                 "plan":self.plan[:],"events":self.events[:],"summary":self.summary,
                 "approval":self.pending["public"] if self.pending else None,
                 "experiences":self.experiences[:],"expected_action":"plan" if not self.plan else "one advertised action",
-                "diagnostic":self.diagnostic,"inference_metrics":self.inference_metrics}
+                "diagnostic":self.diagnostic,"inference_metrics":self.inference_metrics,
+                "step_elapsed":round(time.monotonic()-self.step_started,1) if self.step_started is not None else None,
+                "step_timeout":self.step_timeout,"cleanup_warning":self.cleanup_warning}
     def prompt(self):
         fixed = {"objective":self.objective,"instructions":self.instructions,
                  "plan":self.plan,
@@ -403,26 +410,30 @@ class AgentRun:
                 self.state="limit"
                 return self.view()
             self.steps+=1
-            started=time.monotonic()
+            self.state="running"
+            self.step_started=started=time.monotonic()
             self.diagnostic=None
             self.inference_metrics=None
-            raw=None;attempt=1;phase="prompt"
-            try:
-                messages=self.prompt()
-                obj=None
-                for attempt in range(1,3 if repair else 2):
-                    phase="infer";raw=None
-                    try:
-                        raw=infer(messages)
-                        phase="decode"
-                        obj=decode(raw,TOOLS,not self.plan)
-                        break
-                    except ActionError as exc:
-                        self.record_failure(exc,raw,attempt,started,phase)
-                        if not repair or attempt==2:break
-                        messages=messages+[{"role":"user","content":"Your previous action was rejected. "+str(exc)[:350]+
-                            " Return exactly one valid action JSON object, no prose. "+
-                            ('Example: {"action":"plan","steps":["Inspect files","Propose edits","Verify results"]}.' if not self.plan else "Use the advertised tool and exact fields.")}]
+            self.cleanup_warning=None
+        raw=None;attempt=1;phase="prompt";obj=None
+        try:
+            with self.lock:messages=self.prompt()
+            for attempt in range(1,3 if repair else 2):
+                if self.cancel_event.is_set():raise Cancelled("Agent cancellation requested.")
+                phase="infer";raw=None
+                try:
+                    raw=infer(messages)
+                    phase="decode"
+                    obj=decode(raw,TOOLS,not self.plan)
+                    break
+                except ActionError as exc:
+                    with self.lock:self.record_failure(exc,raw,attempt,started,phase)
+                    if not repair or attempt==2:break
+                    messages=messages+[{"role":"user","content":"Your previous action was rejected. "+str(exc)[:350]+
+                        " Return exactly one valid action JSON object, no prose. "+
+                        ('Example: {"action":"plan","steps":["Inspect files","Propose edits","Verify results"]}.' if not self.plan else "Use the advertised tool and exact fields.")}]
+            with self.lock:
+                if self.cancel_event.is_set():raise Cancelled("Agent cancellation requested.")
                 if obj is not None:
                     phase="execute"
                     self.execute(obj)
@@ -430,19 +441,33 @@ class AgentRun:
                 elif repair:
                     self.state="failed"
                     self.summary="Action remained invalid after one repair attempt. Review diagnostic."
-            except (ValueError,OSError,TypeError,KeyError,UnicodeError) as exc:
+        except Cancelled:
+            with self.lock:
+                self.state="cancelled"
+                self.summary="Run stopped by the user. Prior approved changes are not reverted."
+        except (ValueError,OSError,TypeError,KeyError,UnicodeError) as exc:
+            with self.lock:
                 self.record_failure(exc,raw,attempt,started,phase)
                 if isinstance(exc,TimeoutError) or (repair and phase!="execute"):
                     self.state="failed"
                     self.summary="Local inference failed. Review diagnostic."
-            except Exception as exc:
+        except Exception as exc:
+            with self.lock:
                 self.state="failed"
                 self.summary="Local inference or tool failed. Review the local runtime."
                 self.record_failure(exc,None,attempt,started,phase)
-            if self.steps>=self.limit and self.state=="ready":
-                self.state="limit"
-                self.summary="Step budget exhausted; task may be incomplete."
-            return self.view()
+        finally:
+            with self.lock:
+                if self.cancel_event.is_set() and self.state in {"running","cancelling"}:
+                    self.state="cancelled"
+                    self.summary="Run stopped by the user. Prior approved changes are not reverted."
+                if self.state=="running":self.state="ready"
+                self.step_started=None
+                self.touched=time.monotonic()
+                if self.steps>=self.limit and self.state=="ready":
+                    self.state="limit"
+                    self.summary="Step budget exhausted; task may be incomplete."
+        with self.lock:return self.view()
     def decide(self, decision, allow):
         with self.lock:
             self.touched=time.monotonic()
@@ -494,6 +519,10 @@ class AgentRun:
             return self.view()
     def cancel(self):
         with self.lock:
+            if self.state in {"running","cancelling"}:
+                self.cancel_event.set()
+                self.state="cancelling"
+                return self.view()
             if self.pending and self.pending["kind"]=="edit":
                 self.edits.cancel(self.pending["token"])
             self.pending=None

@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.24.4
+AppVersion=0.24.5
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -65,6 +65,7 @@ Source: "..\INTEGRATIONS-0.13.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\PERFORMANCE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_protocol.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\agent_transport.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\agent_team.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\worktree_engine.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\writing_team.py"; DestDir: "{app}"; Flags: ignoreversion

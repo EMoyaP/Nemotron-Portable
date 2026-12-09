@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.23.6
+AppVersion=0.23.7
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest

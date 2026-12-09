@@ -16,6 +16,7 @@ from codex_appserver_probe import Stdio, config_text, KEY_ENV
 from codex_sandbox_probe import clean_env, verify_binary
 from codex_native_ci import digest, RELEASE, RELEASE_SOURCE, KEY
 from codex_native_tools_ci import ToolsSession, EXTERNAL_POLICY
+from codex_pty_channel import PtyChannel
 
 WINDOWS_SHA="ce1945eb440b5481ed1233ebaf32b7056ee7e4e452fa62ffe1cbfb26103cdee0"
 READY=b"READY\n"
@@ -49,6 +50,24 @@ signal.signal(signal.SIGINT,interrupted)
 print('UGIA_PTY_INTERRUPT_READY',flush=True)
 while True:
     time.sleep(.05)
+"""
+PTY_STREAM_SCRIPT="""import os,sys,time
+if not (sys.stdin.isatty() and sys.stdout.isatty()):
+    raise SystemExit(90)
+print('UGIA_STREAM_READY',flush=True)
+if sys.stdin.readline().strip()!='FIRST':
+    raise SystemExit(91)
+print('UGIA_STREAM_FIRST',flush=True)
+if sys.stdin.readline().strip()!='SECOND':
+    raise SystemExit(92)
+deadline=time.monotonic()+3
+def size():
+    s=os.get_terminal_size(sys.stdout.fileno())
+    return f'{s.columns}x{s.lines}'
+while size()!='100x35' and time.monotonic()<deadline:
+    time.sleep(.025)
+print('UGIA_STREAM_SECOND:'+size(),flush=True)
+raise SystemExit(0 if size()=='100x35' else 93)
 """
 # Fixed three-generation process fixture. All processes self-expire even if
 # upstream cancellation fails. No detached process flags or external commands.
@@ -126,11 +145,11 @@ class Lifecycle(ToolsSession):
         return self.collect(self.submit(method,params))
     def begin(self,workspace,kind,timeout):
         if self.process is not None or self.pending or self.results:raise ValueError("Fixture process already active.")
-        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt","tree_terminate","tree_timeout"}:raise ValueError("Unknown fixed fixture.")
+        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt","pty_stream","tree_terminate","tree_timeout"}:raise ValueError("Unknown fixed fixture.")
         self.process="ugia-lifecycle-"+kind
         self.output={"stdout":bytearray(),"stderr":bytearray()};self.deltas=0
         script={"stdin":INPUT_SCRIPT,"terminate":WAIT_SCRIPT,"timeout":WAIT_SCRIPT,
-                "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT,
+                "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT,"pty_stream":PTY_STREAM_SCRIPT,
                 "tree_terminate":TREE_SCRIPT,"tree_timeout":TREE_SCRIPT}[kind]
         body={"command":[str(Path(sys.executable).resolve()),"-I","-S","-B","-c",script],
               "cwd":str(workspace),"sandboxPolicy":dict(self.policy),
@@ -191,6 +210,47 @@ class Lifecycle(ToolsSession):
         if code!=42 or not marker(self.output["stdout"],b"UGIA_PTY_SIGINT") or self.output["stderr"] or elapsed>=12:
             raise ValueError("PTY Ctrl+C did not reach child SIGINT handler.")
         return {"exit_code":code,"signal_handler_observed":True,"seconds":round(elapsed,3)}
+    def incremental_pty(self,workspace):
+        ident=self.begin(workspace,"pty_stream",15000)
+        channel=PtyChannel(self,ident)
+        stdout=bytearray();stderr=bytearray();frames=0;last_sequence=-1
+        def receive_until(predicate):
+            nonlocal frames,last_sequence
+            while not predicate():
+                frame=channel.read(.25)
+                if frame["sequence"]!=last_sequence+1:raise ValueError("PTY frame sequence mismatch.")
+                last_sequence=frame["sequence"]
+                stdout.extend(base64.b64decode(frame["stdout"],validate=True))
+                stderr.extend(base64.b64decode(frame["stderr"],validate=True))
+                if frame["stdout"] or frame["stderr"]:frames+=1
+                if frame["finished"] and not predicate():
+                    raise ValueError("PTY exited before expected incremental evidence.")
+        receive_until(lambda:marker(stdout,b"UGIA_STREAM_READY"))
+        if channel.finished:raise ValueError("PTY finished before input.")
+        channel.write(b"FIRST\r")
+        receive_until(lambda:marker(stdout,b"UGIA_STREAM_FIRST"))
+        if channel.finished:raise ValueError("PTY did not remain interactive.")
+        channel.resize(100,35)
+        channel.write(b"SECOND\r")
+        receive_until(lambda:channel.finished and not channel._has_data())
+        if channel.exit_code!=0 or stderr or not marker(stdout,b"UGIA_STREAM_SECOND:100x35"):
+            raise ValueError("Incremental PTY final result mismatch.")
+        if stdout!=self.output["stdout"] or frames<3:
+            raise ValueError("PTY incremental delivery missing or duplicated bytes.")
+        return {"exit_code":0,"live_roundtrips":2,"output_frames":frames,
+                "exact_byte_delivery":True,"child_observed_resize":True}
+    def channel_close(self,workspace):
+        ident=self.begin(workspace,"pty_interrupt",15000)
+        channel=PtyChannel(self,ident)
+        out=bytearray()
+        while not marker(out,b"UGIA_PTY_INTERRUPT_READY"):
+            frame=channel.read(.25)
+            out.extend(base64.b64decode(frame["stdout"],validate=True))
+            if frame["finished"]:raise ValueError("PTY exited before explicit close.")
+        code=channel.close()
+        if code==0 or not channel.finished or channel.close()!=code:
+            raise ValueError("Native channel close not confirmed.")
+        return {"exit_code":code,"close_confirmed":True,"idempotent_close":True}
     def stop_tree(self,workspace,kind,state=None):
         if kind not in {"tree_terminate","tree_timeout"}:raise ValueError("Invalid tree fixture.")
         if state is None:state=pid_state
@@ -323,7 +383,10 @@ def run(binary,windows_fixture=False):
                              ("post_pty_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("tree_terminate",lambda:session.stop_tree(workspace,"tree_terminate")),
                              ("tree_timeout",lambda:session.stop_tree(workspace,"tree_timeout")),
-                             ("post_tree_reuse",lambda:session.stdin_roundtrip(workspace))):
+                             ("post_tree_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("incremental_pty_channel",lambda:session.incremental_pty(workspace)),
+                             ("explicit_pty_channel_close",lambda:session.channel_close(workspace)),
+                             ("post_channel_reuse",lambda:session.stdin_roundtrip(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"
         except Exception as exc:

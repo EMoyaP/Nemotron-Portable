@@ -31,7 +31,8 @@ class Fake:
                 else:self.delta(b"UGIA_TREE:1234,1235,1236\n",p["processId"])
                 if p["timeoutMs"]==6000:self.final(124)
             elif p.get("tty"):
-                ready=(b"UGIA_PTY_READY:80x24\r\n" if p["processId"].endswith("resize")
+                ready=(b"UGIA_STREAM_READY\r\n" if p["processId"].endswith("pty_stream")
+                       else b"UGIA_PTY_READY:80x24\r\n" if p["processId"].endswith("resize")
                        else b"UGIA_PTY_INTERRUPT_READY\r\n")
                 self.delta(b"\x1b[?25h"+ready,p["processId"])
             elif p["streamStdin"]:self.delta(c.READY,p["processId"])
@@ -42,6 +43,18 @@ class Fake:
             if p["size"]!={"cols":100,"rows":35}:raise AssertionError()
             self.result(msg["id"],{})
         elif m=="command/exec/write":
+            if p["processId"].endswith("pty_stream"):
+                data=base64.b64decode(p["deltaBase64"])
+                assert not p["closeStdin"]
+                if data==b"FIRST\r":
+                    self.delta(b"UGIA_STREAM_FIRST\r\n",p["processId"])
+                    self.result(msg["id"],{})
+                elif data==b"SECOND\r":
+                    self.delta(b"UGIA_STREAM_SECOND:100x35\r\n",p["processId"])
+                    self.final(0)
+                    self.result(msg["id"],{})
+                else:raise AssertionError("Unexpected fixed input")
+                return
             if p["processId"].endswith("pty_resize"):
                 assert base64.b64decode(p["deltaBase64"])==b"CHECK\r" and not p["closeStdin"]
                 self.delta(b"CHECK\r\n"+(b"UGIA_PTY_SIZE:80x24\r\n" if self.bad=="resize" else b"UGIA_PTY_SIZE:100x35\r\n"),p["processId"])
@@ -174,6 +187,38 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("stdout_bytes=23",msg)
         self.assertIn("tree_marker_prefix=False",msg)
         self.assertNotIn("unexpected fixture text",msg)
+    def test_incremental_channel(self):
+        r=c.Lifecycle(Fake()).incremental_pty(self.root)
+        self.assertEqual(r["live_roundtrips"],2)
+        self.assertTrue(r["exact_byte_delivery"])
+        self.assertEqual(r["output_frames"],3)
+    def test_explicit_channel_close(self):
+        f=Fake()
+        r=c.Lifecycle(f).channel_close(self.root)
+        self.assertTrue(r["idempotent_close"])
+        self.assertEqual(sum(m["method"]=="command/exec/terminate" for m in f.sent),1)
+    def test_channel_input_limits_and_owner(self):
+        f=Fake();s=c.Lifecycle(f)
+        ident=s.begin(self.root,"pty_stream",15000)
+        ch=c.PtyChannel(s,ident)
+        for data in ("not bytes",b"",b"x"*4097):
+            with self.assertRaises(ValueError):ch.write(data)
+        for cols,rows in ((0,24),(80,101),(True,24)):
+            with self.assertRaises(ValueError):ch.resize(cols,rows)
+        with unittest.mock.patch("codex_pty_channel.threading.get_ident",return_value=-1):
+            with self.assertRaises(ValueError):ch.read()
+        ch.close()
+        with self.assertRaises(ValueError):ch.write(b"x")
+    def test_channel_bounded_frames(self):
+        f=Fake();s=c.Lifecycle(f)
+        ident=s.begin(self.root,"pty_stream",15000)
+        ch=c.PtyChannel(s,ident)
+        s.output["stdout"].extend(b"x"*9000)
+        self.assertEqual(len(base64.b64decode(ch.read(0)["stdout"])),4096)
+        self.assertEqual(len(base64.b64decode(ch.read(0)["stdout"])),4096)
+        self.assertEqual(len(base64.b64decode(ch.read(0)["stdout"])),808)
+        self.assertEqual(ch.read(0)["stdout"],"")
+        ch.close()
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

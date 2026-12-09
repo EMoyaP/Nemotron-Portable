@@ -56,7 +56,8 @@ TREE_GRANDCHILD="import time;time.sleep(25)"
 TREE_CHILD="""import os,subprocess,sys,time
 grandchild=subprocess.Popen([sys.executable,'-I','-S','-B','-c',sys.argv[2]],
     stdin=subprocess.DEVNULL)
-print('UGIA_TREE:'+sys.argv[1]+','+str(os.getpid())+','+str(grandchild.pid),flush=True)
+sys.stdout.buffer.write(('UGIA_TREE:'+sys.argv[1]+','+str(os.getpid())+','+str(grandchild.pid)+'\\n').encode('ascii'))
+sys.stdout.buffer.flush()
 try:
     time.sleep(25)
 finally:
@@ -72,7 +73,7 @@ finally:
     if child.poll() is None:child.terminate()
     child.wait(timeout=3)
 """
-TREE_MARKER=re.compile(rb"UGIA_TREE:([1-9][0-9]{0,9}),([1-9][0-9]{0,9}),([1-9][0-9]{0,9})\n")
+TREE_MARKER=re.compile(rb"UGIA_TREE:([1-9][0-9]{0,9}),([1-9][0-9]{0,9}),([1-9][0-9]{0,9})\r?\n")
 def tree_pids(data):
     match=TREE_MARKER.fullmatch(bytes(data))
     if not match:return None
@@ -141,7 +142,17 @@ class Lifecycle(ToolsSession):
         return self.submit("command/exec",body)
     def wait_ready(self,ident,predicate):
         while not predicate(bytes(self.output["stdout"])):
-            if ident in self.results:raise ValueError("Fixture exited before readiness.")
+            if ident in self.results:
+                r=self.results[ident]
+                code=r.get("exitCode")
+                code=code if type(code) is int else "unknown"
+                # Fixed diagnostics only: never copy arbitrary process output.
+                stdout=bytes(self.output["stdout"])
+                stderr=bytes(self.output["stderr"])
+                crlf=b"\r\n" in stdout
+                tree_prefix=stdout.startswith(b"UGIA_TREE:")
+                raise ValueError(f"Fixture exited before readiness: exit={code}, stdout_bytes={len(stdout)}, "
+                                 f"stderr_bytes={len(stderr)}, CRLF={crlf}, tree_marker_prefix={tree_prefix}.")
             self.pump()
     def finish(self,ident):
         result=self.collect(ident)

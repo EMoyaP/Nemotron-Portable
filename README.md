@@ -225,3 +225,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.23.3 — native descendant process acceptance
 0.23.2 native Windows/Linux PTY CI passed. New fixed three-generation process fixtures verify explicit termination and timeout against OS process state, distinguishing inactive zombies from reaped processes. New CI pending; no production terminal yet. See WINDOWS-PARITY.md.
+
+
+## 0.23.4 — Windows process-tree fixture portability
+0.23.3 native Linux CI passed; Windows earlier PTY/single-process checks passed, process-tree test failed before readiness. Fix binary marker and CRLF parsing, add diagnostics and three regression tests. No production terminal yet; new CI pending. See WINDOWS-PARITY.md.

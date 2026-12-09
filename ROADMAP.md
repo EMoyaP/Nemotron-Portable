@@ -113,3 +113,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.23.2 native Windows/Linux CI 48242332152 passed including native PTY resize and Ctrl+C. 0.23.3 adds fixed descendant cleanup checks for terminate/timeout and session reuse. Verify results before manual terminal UI integration (separate authorization from agents, reviewed terminal component), then model registry and utility panel; native autonomous isolation and real target model acceptance remain gates.
+
+
+0.23.3 native CI 48242647147 passed Linux but failed Windows process-tree readiness before termination. 0.23.4 corrects the plausible CRLF fixture defect and adds failure diagnostics, retaining strict observed descendant termination requirements. Verify rerun before terminal integration; model registry, provider switching and frontend remain subsequent work. Windows parity remains mandatory; no production permission change.

@@ -20,7 +20,15 @@ class Fake:
         if m=="command/exec":
             self.active=(msg["id"],p["processId"])
             if p["processId"].endswith(("tree_terminate","tree_timeout")):
-                self.delta(b"UGIA_TREE:1234,1235,1236\n",p["processId"])
+                if self.bad=="tree_no_ready":
+                    self.delta(b"unexpected fixture text",p["processId"])
+                    self.final(91)
+                    return
+                if self.bad=="tree_crlf":
+                    self.delta(b"UGIA_TREE:1234,12",p["processId"])
+                    self.delta(b"35,1236\r",p["processId"])
+                    self.delta(b"\n",p["processId"])
+                else:self.delta(b"UGIA_TREE:1234,1235,1236\n",p["processId"])
                 if p["timeoutMs"]==6000:self.final(124)
             elif p.get("tty"):
                 ready=(b"UGIA_PTY_READY:80x24\r\n" if p["processId"].endswith("resize")
@@ -142,6 +150,30 @@ class LifecycleTests(unittest.TestCase):
         self.assertIsNone(c.tree_pids(b"UGIA_TREE:1234,1235"))
     def test_tree_requires_initial_activity(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).stop_tree(self.root,"tree_terminate",lambda pid:"gone")
+    def test_tree_crlf_and_fragmented_output(self):
+        for suffix in (b"\n",b"\r\n"):
+            self.assertEqual(c.tree_pids(b"UGIA_TREE:1234,1235,1236"+suffix),(1234,1235,1236))
+        self.assertIsNone(c.tree_pids(b"UGIA_TREE:1234,1235,1236\r"))
+        self.assertIsNone(c.tree_pids(b"UGIA_TREE:1234,1235,1236\nextra"))
+        seen=[]
+        def state(pid):
+            seen.append(pid)
+            return "running" if len(seen)<=3 else "gone"
+        r=c.Lifecycle(Fake("tree_crlf")).stop_tree(self.root,"tree_terminate",state)
+        self.assertTrue(r["all_inactive"])
+        self.assertEqual(seen[:3],[1234,1235,1236])
+    def test_tree_fixture_source_compiles(self):
+        for script in (c.TREE_SCRIPT,c.TREE_CHILD,c.TREE_GRANDCHILD):
+            compile(script,"<fixed fixture>","exec")
+        self.assertIn("sys.stdout.buffer.write",c.TREE_CHILD)
+    def test_early_exit_diagnostics_no_raw_payload(self):
+        with self.assertRaises(ValueError) as err:
+            c.Lifecycle(Fake("tree_no_ready")).stop_tree(self.root,"tree_terminate",lambda pid:"running")
+        msg=str(err.exception)
+        self.assertIn("exit=91",msg)
+        self.assertIn("stdout_bytes=23",msg)
+        self.assertIn("tree_marker_prefix=False",msg)
+        self.assertNotIn("unexpected fixture text",msg)
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

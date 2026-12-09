@@ -46,3 +46,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.23.2 native Windows/Linux PTY resize and Ctrl+C CI passed. 0.23.3 extends upstream native terminate/timeout acceptance to three-generation process trees. No replacement process manager added; new actual CI pending.
+
+
+0.23.4: native 0.23.3 Linux descendant CI passed; Windows failed fixture readiness before terminate, not a proven upstream termination defect. Fix cross-platform marker encoding/parser and preserve diagnostics. Keep original Codex process service and all acceptance gates. Actual rerun pending.

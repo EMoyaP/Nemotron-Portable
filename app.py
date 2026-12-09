@@ -16,7 +16,7 @@ from agent_team import Teams, free_ram
 from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
-from model_policy import catalog as model_catalog, require_model, validate_id
+from model_policy import inspect_catalog, MAX_CATALOG_BYTES, require_model, validate_id
 from manual_terminal import ManualTerminals
 import codex_responses_probe as responses_probe
 import explorer_engine as explorer
@@ -76,13 +76,20 @@ def db():
     finally:
         conn.close()
 
-def local_api(path, payload=None, port=None):
+def local_api(path, payload=None, port=None, *, timeout=600, max_bytes=None):
     req=urllib.request.Request(f'http://127.0.0.1:{port or LLM_PORT}{path}', data=None if payload is None else json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     if API_KEY: req.add_header('Authorization','Bearer '+API_KEY)
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
-    with opener.open(req,timeout=600) as r: return json.load(r)
+    with opener.open(req,timeout=timeout) as r:
+        if max_bytes is None:return json.load(r)
+        raw=r.read(max_bytes+1)
+        if len(raw)>max_bytes:raise ValueError('Local runtime response exceeds limit.')
+        return json.loads(raw)
+
+def current_model_catalog():
+    return inspect_catalog(lambda:local_api('/v1/models',timeout=5,max_bytes=MAX_CATALOG_BYTES),MODEL)
 
 def text_budget(messages,slot_context,requested,api,port):
     if type(slot_context) is not int or slot_context<=0:
@@ -189,13 +196,14 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,OSError) as exc:return self.respond(400,{'error':str(exc)})
         if path=='/api/performance':
             return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS,'hardware':hardware_report(free_ram(),PARALLEL_SLOTS)})
+        if path=='/api/models/catalog':
+            return self.respond(200,current_model_catalog())
         if path=='/api/status':
-            try: identity=model_catalog(local_api('/v1/models').get('data',[]),MODEL)
-            except Exception: identity=model_catalog([],MODEL)
+            identity=current_model_catalog()
             available=identity['available']
             vision=False
             if VISION_PORT and VISION_MODEL:
-                try: vision=any(m.get('id')==VISION_MODEL for m in local_api('/v1/models',port=VISION_PORT).get('data',[]))
+                try: vision=any(m.get('id')==VISION_MODEL for m in local_api('/v1/models',port=VISION_PORT,timeout=5,max_bytes=MAX_CATALOG_BYTES).get('data',[]))
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False

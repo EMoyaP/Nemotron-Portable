@@ -94,10 +94,12 @@ class Stdio:
             except queue.Empty:
                 if self.stop.is_set():raise ValueError("App Server closed the protocol stream.")
         raise TimeoutError("App Server response deadline.")
+    def disconnect_input(self):
+        """Close the client write side without sending a termination RPC."""
+        self.proc.stdin.close()
     def close(self):
         # This is immediate-process cleanup only, not a process-tree sandbox.
-        try:
-            self.proc.stdin.close()
+        try:self.disconnect_input()
         except OSError:pass
         try:self.proc.wait(timeout=5)
         except subprocess.TimeoutExpired:

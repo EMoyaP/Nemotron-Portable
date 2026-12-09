@@ -8,7 +8,7 @@ import codex_lifecycle_ci as c
 
 class Fake:
     def __init__(self,bad=None):
-        self.queue=[];self.sent=[];self.bad=bad;self.active=None
+        self.queue=[];self.sent=[];self.bad=bad;self.active=None;self.disconnected=False
     def delta(self,data,process):
         self.queue.append({"method":"command/exec/outputDelta","params":{
             "processId":process,"stream":"stdout","deltaBase64":base64.b64encode(data).decode(),
@@ -19,7 +19,9 @@ class Fake:
         self.sent.append(msg);p=msg["params"];m=msg["method"]
         if m=="command/exec":
             self.active=(msg["id"],p["processId"])
-            if p["processId"].endswith(("tree_terminate","tree_timeout")):
+            if p["processId"].endswith("pty_disconnect"):
+                self.delta(b"\x1b[?25hUGIA_TREE:1234,1235,1236\r\n",p["processId"])
+            elif p["processId"].endswith(("tree_terminate","tree_timeout")):
                 if self.bad=="tree_no_ready":
                     self.delta(b"unexpected fixture text",p["processId"])
                     self.final(91)
@@ -78,6 +80,7 @@ class Fake:
         else:raise AssertionError(m)
     def final(self,code):
         self.result(self.active[0],{"exitCode":code,"stdout":"","stderr":""})
+    def disconnect_input(self):self.disconnected=True
     def receive(self,deadline):
         if not self.queue:raise TimeoutError()
         return self.queue.pop(0)
@@ -219,6 +222,41 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(len(base64.b64decode(ch.read(0)["stdout"])),808)
         self.assertEqual(ch.read(0)["stdout"],"")
         ch.close()
+    def test_pty_disconnect_observes_tree_before_cleanup(self):
+        f=Fake();s=c.Lifecycle(f)
+        seen=[]
+        def state(pid):
+            seen.append((pid,f.disconnected))
+            return "gone" if f.disconnected else "running"
+        r=s.disconnect_tree(self.root,state)
+        self.assertTrue(r["all_inactive"])
+        self.assertTrue(r["all_reaped"])
+        self.assertFalse(r["terminate_rpc_sent"])
+        self.assertFalse(r["fallback_cleanup_used_for_observation"])
+        self.assertEqual(seen[:3],[(1234,False),(1235,False),(1236,False)])
+        self.assertTrue(f.disconnected)
+        self.assertTrue(f.sent[0]["params"]["tty"])
+        self.assertEqual([m["method"] for m in f.sent],["command/exec"])
+    def test_disconnect_rejects_lingering_descendant(self):
+        f=Fake();s=c.Lifecycle(f)
+        now=[0.0]
+        def state(pid):
+            return "running" if not f.disconnected or pid==1236 else "gone"
+        def sleep(seconds):now[0]+=seconds
+        with self.assertRaisesRegex(ValueError,"not inactive"):
+            s.disconnect_tree(self.root,state,lambda:now[0],sleep)
+        self.assertTrue(f.disconnected)
+        self.assertEqual([m["method"] for m in f.sent],["command/exec"])
+    def test_disconnect_requires_initial_process_evidence(self):
+        f=Fake()
+        with self.assertRaisesRegex(ValueError,"not active"):
+            c.Lifecycle(f).disconnect_tree(self.root,lambda pid:"gone")
+        self.assertFalse(f.disconnected)
+    def test_pty_tree_marker_strict(self):
+        self.assertEqual(c.pty_tree_pids(b"\x1b[?25hUGIA_TREE:1234,1235,1236\r\n"),(1234,1235,1236))
+        self.assertIsNone(c.pty_tree_pids(b"UGIA_TREE:1234,1235,1236"))
+        with self.assertRaises(ValueError):
+            c.pty_tree_pids(b"UGIA_TREE:1234,1235,1236\nUGIA_TREE:1234,1235,1236\n")
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

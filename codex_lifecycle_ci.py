@@ -109,6 +109,14 @@ def marker(data,value):
     text=CSI.sub(b"",OSC.sub(b"",bytes(data))).replace(b"\r",b"")
     return value+b"\n" in text
 
+def pty_tree_pids(data):
+    """Find exactly one complete PID marker in the fixed ConPTY/PTY output."""
+    clean=CSI.sub(b"",OSC.sub(b"",bytes(data))).replace(b"\r\n",b"\n")
+    matches=[line+b"\n" for line in clean.split(b"\n")[:-1]
+             if line.startswith(b"UGIA_TREE:")]
+    if len(matches)>1:raise ValueError("Duplicate PTY tree identity marker.")
+    return tree_pids(matches[0]) if matches else None
+
 class Lifecycle(ToolsSession):
     """Client-side RPC correlation; execution and process control stay upstream."""
     def __init__(self,transport,seconds=120,windows_fixture=False):
@@ -145,17 +153,17 @@ class Lifecycle(ToolsSession):
         return self.collect(self.submit(method,params))
     def begin(self,workspace,kind,timeout):
         if self.process is not None or self.pending or self.results:raise ValueError("Fixture process already active.")
-        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt","pty_stream","tree_terminate","tree_timeout"}:raise ValueError("Unknown fixed fixture.")
+        if kind not in {"stdin","terminate","timeout","pty_resize","pty_interrupt","pty_stream","tree_terminate","tree_timeout","pty_disconnect"}:raise ValueError("Unknown fixed fixture.")
         self.process="ugia-lifecycle-"+kind
         self.output={"stdout":bytearray(),"stderr":bytearray()};self.deltas=0
         script={"stdin":INPUT_SCRIPT,"terminate":WAIT_SCRIPT,"timeout":WAIT_SCRIPT,
                 "pty_resize":PTY_SIZE_SCRIPT,"pty_interrupt":PTY_INTERRUPT_SCRIPT,"pty_stream":PTY_STREAM_SCRIPT,
-                "tree_terminate":TREE_SCRIPT,"tree_timeout":TREE_SCRIPT}[kind]
+                "tree_terminate":TREE_SCRIPT,"tree_timeout":TREE_SCRIPT,"pty_disconnect":TREE_SCRIPT}[kind]
         body={"command":[str(Path(sys.executable).resolve()),"-I","-S","-B","-c",script],
               "cwd":str(workspace),"sandboxPolicy":dict(self.policy),
               "env":{KEY_ENV:None},"timeoutMs":timeout,"outputBytesCap":16384,
               "processId":self.process,"streamStdoutStderr":True,"streamStdin":kind=="stdin"}
-        if kind.startswith("tree_"):body["command"].extend([TREE_CHILD,TREE_GRANDCHILD])
+        if kind.startswith("tree_") or kind=="pty_disconnect":body["command"].extend([TREE_CHILD,TREE_GRANDCHILD])
         if kind.startswith("pty_"):
             body.update({"tty":True,"streamStdin":True,"size":{"cols":80,"rows":24}})
         return self.submit("command/exec",body)
@@ -251,6 +259,35 @@ class Lifecycle(ToolsSession):
         if code==0 or not channel.finished or channel.close()!=code:
             raise ValueError("Native channel close not confirmed.")
         return {"exit_code":code,"close_confirmed":True,"idempotent_close":True}
+    def disconnect_tree(self,workspace,state=None,clock=time.monotonic,sleep=time.sleep):
+        """Observe actual PTY descendants after client EOF, before fallback cleanup.
+
+        Last check on this transport. No terminate RPC, input or reconnect.
+        """
+        if state is None:state=pid_state
+        started=clock()
+        ident=self.begin(workspace,"pty_disconnect",15000)
+        self.wait_ready(ident,lambda b:pty_tree_pids(b) is not None)
+        pids=pty_tree_pids(self.output["stdout"])
+        if any(state(pid)!="running" for pid in pids):
+            raise ValueError("PTY disconnect fixture not active before client EOF.")
+        # Ensure the observation window ends before the native command timeout.
+        if clock()-started>=5:raise ValueError("PTY startup exceeded disconnect fixture budget.")
+        self.transport.disconnect_input()
+        disconnected=clock()
+        deadline=disconnected+5
+        states=[state(pid) for pid in pids]
+        while "running" in states and clock()<deadline:
+            sleep(.025)
+            states=[state(pid) for pid in pids]
+        elapsed=clock()-disconnected
+        if elapsed>=5 or any(s not in {"gone","zombie"} for s in states):
+            raise ValueError("PTY descendants not inactive within client EOF bound.")
+        return {"processes_observed":3,"all_inactive":True,
+                "all_reaped":all(s=="gone" for s in states),
+                "seconds":round(elapsed,3),"client_eof":True,
+                "terminate_rpc_sent":False,"fallback_cleanup_used_for_observation":False,
+                "final_states":dict(zip(("parent","child","grandchild"),states))}
     def stop_tree(self,workspace,kind,state=None):
         if kind not in {"tree_terminate","tree_timeout"}:raise ValueError("Invalid tree fixture.")
         if state is None:state=pid_state
@@ -386,7 +423,8 @@ def run(binary,windows_fixture=False):
                              ("post_tree_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("incremental_pty_channel",lambda:session.incremental_pty(workspace)),
                              ("explicit_pty_channel_close",lambda:session.channel_close(workspace)),
-                             ("post_channel_reuse",lambda:session.stdin_roundtrip(workspace))):
+                             ("post_channel_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("pty_disconnect_tree",lambda:session.disconnect_tree(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"
         except Exception as exc:

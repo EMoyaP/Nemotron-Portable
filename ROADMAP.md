@@ -116,3 +116,8 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.23.3 native CI 48242647147 passed Linux but failed Windows process-tree readiness before termination. 0.23.4 corrects the plausible CRLF fixture defect and adds failure diagnostics, retaining strict observed descendant termination requirements. Verify rerun before terminal integration; model registry, provider switching and frontend remain subsequent work. Windows parity remains mandatory; no production permission change.
+
+
+0.23.4 native Windows/Linux CI 48242995689 and installer 48242995719 passed. Windows descendant fixtures observed all three processes gone after terminate and timeout. 0.23.5 adds an actual manual terminal panel with native-confirmed external PowerShell/CMD window rooted in authorized workspace, fixed argv and filtered environment; no arbitrary HTTP shell input, no agent access and no claim of embedded terminal or sandbox. Eight mocked unit tests. New CI and interactive Windows acceptance pending. See MANUAL-TERMINAL.md.
+
+Next: native Codex PTY client separation and maintained terminal renderer for embedded manual terminal, actual target desktop tests; then verified model catalog, safe model reload and right utility panel. Keep autonomous agent execution protected.

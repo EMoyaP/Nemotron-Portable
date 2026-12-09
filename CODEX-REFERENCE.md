@@ -49,3 +49,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.23.4: native 0.23.3 Linux descendant CI passed; Windows failed fixture readiness before terminate, not a proven upstream termination defect. Fix cross-platform marker encoding/parser and preserve diagnostics. Keep original Codex process service and all acceptance gates. Actual rerun pending.
+
+
+0.23.4 native Windows/Linux CI 48242995689 and installer 48242995719 passed. Windows descendant fixtures observed all three processes gone after terminate and timeout. 0.23.5 adds an actual manual terminal panel with native-confirmed external PowerShell/CMD window rooted in authorized workspace, fixed argv and filtered environment; no arbitrary HTTP shell input, no agent access and no claim of embedded terminal or sandbox. Eight mocked unit tests. New CI and interactive Windows acceptance pending. See MANUAL-TERMINAL.md.

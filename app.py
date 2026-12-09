@@ -17,6 +17,7 @@ from writing_team import WritingTeams
 from workspace_engine import Workspaces
 import chat_store
 from model_policy import catalog as model_catalog, require_model, validate_id
+from manual_terminal import ManualTerminals
 import codex_responses_probe as responses_probe
 import explorer_engine as explorer
 import editor_engine as editor
@@ -43,6 +44,7 @@ VISION_MODEL=os.environ.get('UGIA_VISION_MODEL','')
 MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
 ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
 WORKSPACES=Workspaces(ROOT,DATA,BASE)
+MANUAL_TERMINALS=ManualTerminals(BASE/'installer'/'confirm-terminal.ps1')
 PLANS=Plans()
 MCP=Approvals()
 AGENTS=Agents()
@@ -170,6 +172,11 @@ class Handler(BaseHTTPRequestHandler):
         path=urlparse(self.path).path
         if path=='/':
             b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
+        if path=='/api/terminal/status':
+            try:
+                project=WORKSPACES.resolve(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
+                return self.respond(200,MANUAL_TERMINALS.status(project))
+            except (ValueError,OSError) as exc:return self.respond(400,{'error':str(exc)})
         if path=='/api/performance':
             return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS,'hardware':hardware_report(free_ram(),PARALLEL_SLOTS)})
         if path=='/api/status':
@@ -230,6 +237,12 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
+            if path=='/api/terminal/open':
+                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
+                    return self.respond(403,{'error':'Origen de terminal no permitido'})
+                if not isinstance(x,dict) or set(x)!={'project','shell','consent'}:
+                    raise ValueError('Solicitud de terminal no válida.')
+                return self.respond(200,MANUAL_TERMINALS.launch(WORKSPACES.resolve,x['project'],x['shell'],x['consent']))
             if path=='/api/editor/prepare':
                 project=WORKSPACES.resolve(x.get('project'))
                 if 'original_sha256' not in x:raise ValueError('Falta la huella original del editor.')

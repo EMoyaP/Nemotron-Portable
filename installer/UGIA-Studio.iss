@@ -1,7 +1,7 @@
 [Setup]
 AppId=UGIA.Studio
 AppName=UGIA Studio
-AppVersion=0.23.4
+AppVersion=0.23.5
 DefaultDirName={localappdata}\UGIA Studio
 DefaultGroupName=UGIA Studio
 PrivilegesRequired=lowest
@@ -22,6 +22,8 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 
 [Files]
 Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\manual_terminal.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\MANUAL-TERMINAL.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\model_policy.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\UI-DESIGN.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\MODEL-ARCHITECTURE.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,6 +40,7 @@ Source: "..\CODEX-NATIVE-CI.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\WINDOWS-PARITY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\chat_store.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "pick-workspace.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "confirm-terminal.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "..\WORKSPACE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\attachments.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\edits.py"; DestDir: "{app}"; Flags: ignoreversion

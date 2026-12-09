@@ -104,3 +104,6 @@ Priority change: 0.21.3 Windows CI 48155802120 passed. 0.21.4 proposed Git deliv
 
 
 0.22.9 Windows CI 48167238635 and native Codex CI 48167238608 passed. 0.23.0 establishes Windows functional parity as stable release gate and tests native Codex stdin/EOF, terminate, timeout and reuse in Linux isolation and Windows trusted fixed CI. Separate manual Windows terminal from protected autonomous execution; investigate upstream/ConPTY and protected Windows backend. No reduced Windows edition, no agent sandbox bypass, no WSL mandatory for native manual work. Next inspect native results, PTY/resize/Ctrl+C/process-tree and host security acceptance, then model registry and frontend panel. No model or production permissions change.
+
+
+0.23.0 installer CI 48168291601 passed and Linux native lifecycle in 48168291610 passed; Windows native lifecycle failed on locked plugin clone index during cleanup, with individual checks unreported. 0.23.1 disables plugin sync only in acceptance config and fixes cleanup reporting. Verify both jobs before expanding PTY lifecycle; Windows parity remains mandatory. Model/UI/provider gates unchanged.

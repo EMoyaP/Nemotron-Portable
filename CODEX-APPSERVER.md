@@ -15,3 +15,6 @@ Bounded stdout JSON lines, event and deadline limits; small synchronous pipe wri
 
 
 0.22.9: --model accepts exact local runtime alias (default qwen4-local for backward-compatible fixed fixture). Other model capabilities are not established. See MODEL-ARCHITECTURE.md.
+
+
+0.23.1 local fixed-fixture config disables upstream plugin sync via [features] plugins=false, remote_plugin=false, recommended_plugins=false. Source gate verified at the official release commit. This does not certify external network isolation, and does not change UGIA production MCP or skills.

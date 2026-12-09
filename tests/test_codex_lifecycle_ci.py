@@ -2,6 +2,8 @@ import base64
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
+import shutil
 import codex_lifecycle_ci as c
 
 class Fake:
@@ -61,6 +63,23 @@ class LifecycleTests(unittest.TestCase):
     def test_unexpected_response(self):
         f=Fake();f.result(99,{})
         with self.assertRaises(ValueError):c.Lifecycle(f).pump()
+    def test_cleanup_retries_transient_lock(self):
+        target=self.root/"fixture";target.mkdir()
+        remover=Mock(side_effect=[PermissionError("locked"),None])
+        def remove(path):
+            remover(path)
+            shutil.rmtree(path)
+        sleep=Mock()
+        self.assertTrue(c.remove_fixture(target,remove,sleep))
+        self.assertEqual(remover.call_count,2)
+        sleep.assert_called_once_with(.2)
+        self.assertFalse(target.exists())
+    def test_persistent_lock_is_failure(self):
+        target=self.root/"fixture";target.mkdir()
+        remove=Mock(side_effect=PermissionError("locked"))
+        self.assertFalse(c.remove_fixture(target,remove,lambda _:None))
+        self.assertEqual(remove.call_count,6)
+        self.assertTrue(target.exists())
     def test_unknown_fixture(self):
         with self.assertRaises(ValueError):c.Lifecycle(Fake()).begin(self.root,"arbitrary",1000)
 if __name__=="__main__":unittest.main()

@@ -37,3 +37,6 @@ Prefer actual upstream modules, executable interfaces or maintained libraries be
 
 
 0.23.0: pinned release and newer inspected main both reject interactive WindowsRestrictedToken command RPCs. Reuse native Codex process service for trusted manual Windows terminal where acceptance supports it; never expose unsandboxed agent execution. Separate protected agent backend, evaluate maintained native APIs if upstream lacks capabilities. See WINDOWS-PARITY.md; new native Windows and Linux lifecycle CI pending.
+
+
+0.23.1 reuses upstream native feature flags to prevent curated plugin synchronization in isolated acceptance probes. Reviewed release features/src/lib.rs and core-plugins/src/manager.rs. Windows cleanup regression fix; no duplicate plugin manager, no new production permissions.

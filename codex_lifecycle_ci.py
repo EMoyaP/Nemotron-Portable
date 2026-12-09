@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 import time
@@ -132,6 +133,19 @@ def pid_alive(pid):
     except PermissionError:return True
     return True
 
+def remove_fixture(root,remove=shutil.rmtree,sleep=time.sleep):
+    """Retry transient Windows file locks, never report an incomplete cleanup as success."""
+    for attempt in range(6):
+        try:
+            remove(root)
+            return True
+        except FileNotFoundError:
+            if not root.exists():return True
+        except OSError:
+            pass
+        if attempt<5:sleep(.2*(attempt+1))
+    return not root.exists()
+
 def run(binary,windows_fixture=False):
     if (sys.platform=="win32")!=windows_fixture or sys.platform not in {"win32","linux"}:
         raise ValueError("Use Linux isolated CI or explicit Windows trusted fixed fixture.")
@@ -142,13 +156,16 @@ def run(binary,windows_fixture=False):
             "scope":"windows_ci_trusted_fixed_commands_no_native_sandbox" if windows_fixture else "linux_external_container_fixed_fixture",
             "checks":[],"status":"failed","cleanup_confirmed":False,
             "native_host_sandbox_validated":False,"production_enabled":False,"real_model_inference":False}
-    with tempfile.TemporaryDirectory(prefix="ugia-lifecycle-") as directory:
-        root=Path(directory).resolve()
+    root=Path(tempfile.mkdtemp(prefix="ugia-lifecycle-")).resolve()
+    report["directory_removed"]=False
+    report["process_cleanup_confirmed"]=False
+    transport=None;stage="setup"
+    try:
         home=root/"codex-home";home.mkdir()
         workspace=root/"workspace";workspace.mkdir()
         (home/"config.toml").write_text(config_text(8080,8192),encoding="utf-8")
         env=clean_env(home);env[KEY_ENV]=KEY
-        transport=None;stage="startup"
+        stage="startup"
         try:
             transport=Stdio([str(exe),"app-server","--listen","stdio://","--strict-config"],workspace,env)
             session=Lifecycle(transport,windows_fixture=windows_fixture)
@@ -164,11 +181,20 @@ def run(binary,windows_fixture=False):
         except Exception as exc:
             detail=str(exc) if isinstance(exc,ValueError) else type(exc).__name__
             report["checks"].append({"name":stage,"status":"failed","reason":detail[:240]})
-        finally:
-            if transport is not None:
-                try:report["cleanup_confirmed"]=transport.close() is True
-                except Exception:pass
-            if not report["cleanup_confirmed"]:report["status"]="failed"
+    except Exception as exc:
+        report["checks"].append({"name":stage,"status":"failed","reason":type(exc).__name__})
+        report["status"]="failed"
+    finally:
+        if transport is not None:
+            try:report["process_cleanup_confirmed"]=transport.close() is True
+            except Exception:pass
+        report["directory_removed"]=remove_fixture(root)
+        report["cleanup_confirmed"]=report["process_cleanup_confirmed"] and report["directory_removed"]
+        if not report["cleanup_confirmed"]:
+            report["status"]="failed"
+            report["checks"].append({"name":"fixture_cleanup","status":"failed",
+                "process_closed":report["process_cleanup_confirmed"],"directory_removed":report["directory_removed"]})
+            if not report["directory_removed"]:report["retained_fixture"]=str(root)
     return report
 
 def main():

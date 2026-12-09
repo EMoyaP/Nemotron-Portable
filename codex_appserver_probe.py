@@ -43,6 +43,10 @@ enabled = false
 enabled = false
 [apps._default]
 enabled = false
+[features]
+plugins = false
+remote_plugin = false
+recommended_plugins = false
 [model_providers.{PROVIDER}]
 name = "UGIA local fixture"
 base_url = "{provider_url(port)}"

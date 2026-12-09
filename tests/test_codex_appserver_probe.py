@@ -83,6 +83,7 @@ class Tests(unittest.TestCase):
         text=p.config_text(8080,8192)
         self.assertIn("http://127.0.0.1:8080/v1",text)
         self.assertNotIn("fixture-key",text)
+        self.assertIn("[features]\nplugins = false\nremote_plugin = false\nrecommended_plugins = false\n",text)
         for port in (0,65536,"http://example.invalid"):
             with self.assertRaises(ValueError):p.config_text(port,8192)
     def test_consent(self):

@@ -213,3 +213,7 @@ Optional local recent folders with native reauthorization, stable path-based pro
 
 ## 0.23.0 — Windows parity and native process lifecycle
 0.22.9 Windows and native Linux CI passed. Windows is primary platform; no feature-reduced stable edition. New fixed native Codex lifecycle tests in Linux and Windows hosted CI, with distinct policies. No production terminal or unsandboxed agent action. See WINDOWS-PARITY.md. CI pending.
+
+
+## 0.23.1 — Windows lifecycle cleanup correction
+0.23.0 installer CI and Linux native lifecycle passed; Windows native fixture failed on a locked background plugin clone during cleanup. Disable plugin sync for fixed probes and preserve failure evidence with bounded cleanup retries. Windows rerun pending; no product feature removal. See WINDOWS-PARITY.md.

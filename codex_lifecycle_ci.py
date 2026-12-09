@@ -18,6 +18,7 @@ from codex_native_ci import digest, RELEASE, RELEASE_SOURCE, KEY
 from codex_native_tools_ci import ToolsSession, EXTERNAL_POLICY
 from codex_pty_channel import PtyChannel
 from terminal_session import TerminalSession
+from terminal_supervisor import TerminalSupervisor
 
 WINDOWS_SHA="ce1945eb440b5481ed1233ebaf32b7056ee7e4e452fa62ffe1cbfb26103cdee0"
 READY=b"READY\n"
@@ -308,6 +309,49 @@ class Lifecycle(ToolsSession):
                 "cross_workspace_denied":True,"expired_credential_denied":True,
                 "state":lease.state,"exit_code":lease.exit_code,
                 "seconds":round(time.monotonic()-start,3)}
+    def supervised_pty_tree(self,workspace):
+        """Actual native process tree; worker owns all RPCs until joined."""
+        def open_session():
+            return TerminalSession.open(lambda ident:workspace,"ci-supervised",
+                lambda project:project==workspace,
+                lambda project:PtyChannel(self,self.begin(project,"pty_disconnect",15000)),
+                consent=True,idle_seconds=2,max_seconds=12)
+        supervisor=TerminalSupervisor(open_session)
+        output=bytearray()
+        try:
+            token=supervisor.credential(timeout=5)
+            start=time.monotonic()
+            while pty_tree_pids(output) is None:
+                if time.monotonic()-start>=5:raise ValueError("Supervised PTY readiness deadline.")
+                frame=supervisor.request("read","ci-supervised",token,.1)
+                output.extend(base64.b64decode(frame["stdout"],validate=True))
+                if frame["finished"]:raise ValueError("Supervised PTY exited early.")
+                supervisor.request("heartbeat","ci-supervised",token)
+            pids=pty_tree_pids(output)
+            if any(pid_state(pid)!="running" for pid in pids):
+                raise ValueError("Supervised PTY descendants not active.")
+            # Client stops entirely. Worker must expire without a caller tick,
+            # read, close, heartbeat or timeout from the native command.
+            start=time.monotonic()
+            result=supervisor.wait(timeout=5)
+            elapsed=time.monotonic()-start
+            if result["state"]!="expired" or result["worker_failed"] or result["exit_code"]==0 or elapsed>=5:
+                raise ValueError("Automatic PTY lease expiry not confirmed.")
+            deadline=time.monotonic()+3
+            states=[pid_state(pid) for pid in pids]
+            while "running" in states and time.monotonic()<deadline:
+                time.sleep(.025)
+                states=[pid_state(pid) for pid in pids]
+            if any(s not in {"gone","zombie"} for s in states):
+                raise ValueError("Automatic expiry left active PTY descendants.")
+            try:supervisor.request("write","ci-supervised",token,b"x")
+            except ValueError:pass
+            else:raise ValueError("Expired supervisor accepted input.")
+            return {"processes_observed":3,"all_inactive":True,
+                    "all_reaped":all(s=="gone" for s in states),
+                    "automatic_expiry":True,"worker_joined":True,
+                    "expired_input_denied":True,"seconds":round(elapsed,3)}
+        finally:supervisor.shutdown(timeout=5)
     def disconnect_tree(self,workspace,state=None,clock=time.monotonic,sleep=time.sleep):
         """Observe actual PTY descendants after client EOF, before fallback cleanup.
 
@@ -475,6 +519,8 @@ def run(binary,windows_fixture=False):
                              ("post_channel_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("leased_pty_tree_expiry",lambda:session.leased_pty_tree(workspace)),
                              ("post_lease_reuse",lambda:session.stdin_roundtrip(workspace)),
+                             ("supervised_pty_expiry",lambda:session.supervised_pty_tree(workspace)),
+                             ("post_supervisor_reuse",lambda:session.stdin_roundtrip(workspace)),
                              ("pty_disconnect_tree",lambda:session.disconnect_tree(workspace))):
                 report["checks"].append({"name":stage,"status":"passed",**fn()})
             report["status"]="passed_lifecycle_fixture"

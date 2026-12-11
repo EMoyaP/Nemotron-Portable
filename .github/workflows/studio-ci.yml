@@ -2,6 +2,8 @@ name: UGIA Studio validation and installer
 on:
   push:
     branches: [ugia-studio]
+  pull_request:
+    branches: [ugia-studio]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +22,7 @@ jobs:
           python -m pip --isolated check
       - name: Python tests
         run: |
-          python -m compileall -q app.py attachments.py edits.py claude_compat.py mcp_compat.py memory_engine.py agent_runtime.py agent_cli.py agent_team.py execution_engine.py checkpoint_engine.py context_engine.py benchmark_team.py code_intelligence.py web_knowledge.py build_engine.py experience_engine.py performance_engine.py adaptive_engine.py integration_setup.py calibration_engine.py calibrate.py document_memory.py skill_engine.py work_engine.py work_cli.py gguf_probe.py learning_engine.py acceptance_suite.py
+          python -m compileall -q app.py attachments.py edits.py claude_compat.py mcp_compat.py memory_engine.py agent_runtime.py process_engine.py agent_cli.py agent_team.py execution_engine.py checkpoint_engine.py context_engine.py benchmark_team.py code_intelligence.py web_knowledge.py build_engine.py experience_engine.py performance_engine.py adaptive_engine.py integration_setup.py calibration_engine.py calibrate.py document_memory.py skill_engine.py work_engine.py work_cli.py gguf_probe.py learning_engine.py acceptance_suite.py
           python -m unittest discover -s tests -v
       - name: Validate frontend JavaScript
         run: |

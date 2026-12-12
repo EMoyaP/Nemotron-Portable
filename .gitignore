@@ -9,3 +9,12 @@ __pycache__/
 /downloads/
 /dist/
 /studio-config.json*
+
+# Lenovo-local runtime installs and downloaded sources
+/engines/PolyStrata/
+/engines/PolyStrata-source/
+/agent/codex-cli/
+/agent/codex.exe
+*.lnk
+*/launch-poly.browser-backup.ps1
+*/staged-target*/

@@ -1,5 +1,5 @@
 """Local-only prototype. Python 3.10+; no third-party dependencies."""
-import json, os, sqlite3, urllib.request, urllib.error, uuid, time, threading
+import base64, json, os, sqlite3, urllib.request, urllib.error, uuid, time, threading
 from pathlib import Path
 from attachments import prepare, MAX_FILE, MAX_FILES
 from edits import Plans
@@ -10,6 +10,7 @@ from performance_engine import Performance
 from adaptive_engine import hardware_report
 import calibration_engine as calibration
 from agent_runtime import Agents, project_list, create_project, read_file, list_files
+from codex_studio_agent import CodexAgents
 import web_knowledge as web
 import build_engine as build
 from agent_team import Teams, free_ram
@@ -32,6 +33,7 @@ from work_engine import WorkQueue, team_objective
 from learning_engine import Learning
 from agent_runtime import FINAL, select_project
 import execution_engine as execution
+import image_runtime
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -46,11 +48,14 @@ VISION_PORT=int(os.environ.get('UGIA_VISION_PORT','0'))
 VISION_MODEL=os.environ.get('UGIA_VISION_MODEL','')
 MAX_BODY=MAX_FILES*((MAX_FILE+2)//3)*4+300000
 ROOT=Path(os.environ.get('NEMOTRON_PROJECTS', DATA/'projects')).resolve()
+CHAT_DB=Path(os.environ.get('UGIA_CHAT_DATABASE',ROOT/'.studio'/'conversations.sqlite3')).resolve()
+LEGACY_CHAT_DB=DATA/'nemotron.sqlite3'
 WORKSPACES=Workspaces(ROOT,DATA,BASE)
 MANUAL_TERMINALS=ManualTerminals(BASE/'installer'/'confirm-terminal.ps1')
 PLANS=Plans()
 MCP=Approvals()
 AGENTS=Agents()
+CODEX_AGENTS=CodexAgents(Path(os.environ.get('UGIA_CODEX_EXE',BASE/'agent'/'codex.exe')),Path(os.environ.get('CODEX_HOME',DATA/'CodexHome')),os.environ.get('UGIA_CODEX_SHA256',''))
 TEAMS=Teams()
 WRITING_TEAMS=WritingTeams()
 CHECKPOINTS=Checkpoints(DATA/'agent-checkpoints.sqlite3')
@@ -66,10 +71,33 @@ AGENT_CACHE=bool(API_KEY) and MODEL==LEGACY_MODEL and os.environ.get('UGIA_AGENT
 PERFORMANCE=Performance()
 MEMORY=MemoryEngine(DATA/'kv-cache', os.environ.get('UGIA_KV_FINGERPRINT',''), enabled=os.environ.get('UGIA_KV_DISK')=='1' and bool(API_KEY) and MODEL==LEGACY_MODEL)
 
+def _ensure_chat_database():
+    CHAT_DB.parent.mkdir(parents=True,exist_ok=True)
+    if CHAT_DB.exists() or not LEGACY_CHAT_DB.is_file():
+        return
+    temp=CHAT_DB.with_name(CHAT_DB.name+'.migrating')
+    temp.unlink(missing_ok=True)
+    source=sqlite3.connect(str(LEGACY_CHAT_DB),timeout=30)
+    target=sqlite3.connect(str(temp),timeout=30)
+    try:
+        source_counts={name:source.execute(f'SELECT count(*) FROM {name}').fetchone()[0]
+                       for name in ('chats','messages','codex_threads')
+                       if source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone()}
+        source.backup(target)
+        target_counts={name:target.execute(f'SELECT count(*) FROM {name}').fetchone()[0]
+                       for name in source_counts}
+        if source_counts!=target_counts:
+            raise RuntimeError('La copia del historial de conversaciones no coincide; se conserva el original.')
+    except Exception:
+        target.close(); source.close(); temp.unlink(missing_ok=True); raise
+    target.close(); source.close()
+    os.replace(temp,CHAT_DB)
+
 @contextmanager
 def db():
     DATA.mkdir(parents=True,exist_ok=True)
-    conn=sqlite3.connect(DATA/'nemotron.sqlite3')
+    _ensure_chat_database()
+    conn=sqlite3.connect(CHAT_DB)
     conn.row_factory=sqlite3.Row
     try:
         with conn:
@@ -205,6 +233,13 @@ def read_project(relative,project='.'):
 def chat_scope(project):
     return WORKSPACES.identifier(WORKSPACES.resolve(project))
 
+def _agent_inference_active():
+    with AGENTS.lock:
+        if any(run.state in ('running','cancelling') for run in AGENTS.runs.values()):
+            return True
+    with CODEX_AGENTS.lock:
+        return any(run.view().get('finalizing') for run in CODEX_AGENTS.runs.values())
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self,status,payload):
         body=json.dumps(payload,ensure_ascii=False).encode(); self.send_response(status); self.send_header('Content-Type','application/json; charset=utf-8'); self.send_header('Content-Length',str(len(body))); self.send_header('Cache-Control','no-store'); self.end_headers(); self.wfile.write(body)
@@ -214,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted(): return self.respond(403,{'error':'Origen no permitido'})
         path=urlparse(self.path).path
         if path=='/':
-            b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
+            b=(BASE/'static'/'index.html').read_bytes(); self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length',str(len(b))); self.send_header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' http://127.0.0.1:8188; frame-ancestors 'none'"); self.end_headers(); self.wfile.write(b); return
         if path in ('/vendor/xterm.js','/vendor/xterm.css'):
             name=path.rsplit('/',1)[1]
             asset=BASE/'static'/'vendor'/name
@@ -225,11 +260,30 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length',str(len(data)))
             self.send_header('X-Content-Type-Options','nosniff')
             self.end_headers(); self.wfile.write(data); return
+        if path=='/api/image/latest':
+            try:return self.respond(200,image_runtime.latest_image())
+            except (OSError,ValueError) as exc:return self.respond(404,{'error':str(exc)})
+        if path.startswith('/api/image/jobs/'):
+            try:return self.respond(200,image_runtime.image_job(path.rsplit('/',1)[1]))
+            except (OSError,ValueError,RuntimeError) as exc:return self.respond(400,{'error':str(exc)})
+        if path.startswith('/api/image/files/'):
+            try:
+                image=image_runtime.image_file(path.rsplit('/',1)[1]); size=image.stat().st_size
+                self.send_response(200); self.send_header('Content-Type','image/png'); self.send_header('Content-Length',str(size)); self.send_header('Cache-Control','no-store'); self.send_header('X-Content-Type-Options','nosniff'); self.send_header('Content-Disposition','inline'); self.end_headers()
+                with image.open('rb') as stream:
+                    while True:
+                        chunk=stream.read(65536)
+                        if not chunk:break
+                        self.wfile.write(chunk)
+                return
+            except (OSError,ValueError) as exc:return self.respond(404,{'error':str(exc)})
         if path=='/api/terminal/status':
             try:
                 project=WORKSPACES.resolve(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
                 return self.respond(200,MANUAL_TERMINALS.status(project))
             except (ValueError,OSError) as exc:return self.respond(400,{'error':str(exc)})
+        if path=='/api/runtime/status':
+            return self.respond(200,image_runtime.switch_mode('status'))
         if path=='/api/performance':
             return self.respond(200,{'agent_cache':AGENT_CACHE,'inference':PERFORMANCE.status(),'free_ram_bytes':free_ram(),'configured_slots':PARALLEL_SLOTS,'hardware':hardware_report(free_ram(),PARALLEL_SLOTS)})
         if path=='/api/models/catalog':
@@ -243,7 +297,10 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception: pass
             try: import pypdf; pdf=True
             except ImportError: pdf=False
-            return self.respond(200,{'llm':available,'model':MODEL,'model_catalog':identity,'vision':vision,'pdf':pdf,'offline':not web.enabled(),'memory':MEMORY.status(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'build_profiles_configured':build.configured(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+            return self.respond(200,{'llm':available,'model':MODEL,'model_catalog':identity,'vision':vision,'vision_configured':bool(VISION_PORT and VISION_MODEL),'pdf':pdf,'offline':not web.enabled(),'image_generation':image_runtime.image_generation_available(),'photo_edit':image_runtime.photo_edit_available(),'video_generation':image_runtime.video_generation_status(),'memory':MEMORY.status(),'resources':image_runtime.resource_usage(),'parallel_slots':PARALLEL_SLOTS,'isolated_tests_configured':bool(execution.configured_image()),'web_configured':web.enabled(),'build_profiles_configured':build.configured(),'moe':{'profile':os.environ.get('UGIA_MOE_PROFILE','external'),'requested_cache_mib':int(os.environ.get('UGIA_MOE_CACHE_MIB','0')),'requested_gpu_layers':int(os.environ.get('UGIA_GPU_LAYERS','0'))}})
+        if path=='/api/image/queue':
+            try:return self.respond(200,image_runtime.image_queue_status())
+            except (OSError,ValueError,RuntimeError,TimeoutError) as exc:return self.respond(503,{'error':str(exc)})
         if path=='/api/chats' or path.startswith('/api/chats/'):
             try:
                 scope=chat_scope(parse_qs(urlparse(self.path).query).get('project',['.'])[0])
@@ -291,6 +348,138 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers.get('Content-Length','0'))
             if not 0<n<=MAX_BODY: raise ValueError('Tamaño de solicitud no permitido')
             x=json.loads(self.rfile.read(n)); path=urlparse(self.path).path
+            if path=='/api/image/analyze-edit':
+                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
+                    return self.respond(403,{'error':'Origen de análisis local no permitido'})
+                if not isinstance(x,dict) or set(x)-{'prompt','image_base64','content_type'}:
+                    raise ValueError('Parámetros de análisis no válidos.')
+                try:
+                    prompt=x.get('prompt'); image_b64=x.get('image_base64'); content_type=x.get('content_type','image/png')
+                    if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>8000: raise ValueError('Describe primero el cambio que quieres hacer.')
+                    if content_type not in ('image/png','image/jpeg','image/webp') or not isinstance(image_b64,str) or len(image_b64)>16_777_216: raise ValueError('La imagen o su formato no son válidos.')
+                    try: image_data=base64.b64decode(image_b64,validate=True)
+                    except (ValueError,base64.binascii.Error) as exc: raise ValueError('No se pudo leer la imagen para analizarla.') from exc
+                    if not image_data or len(image_data)>12*1024*1024: raise ValueError('La foto debe ocupar como máximo 12 MiB.')
+                    try:
+                        image_runtime.switch_mode('chat')
+                        if not VISION_PORT or not VISION_MODEL: raise RuntimeError('La visión local de Qwen4 no está configurada en el lanzador de Studio.')
+                        model=next((m.get('id') for m in local_api('/v1/models',port=VISION_PORT,timeout=10).get('data',[]) if m.get('id')==VISION_MODEL),None)
+                        if not model: raise RuntimeError('Qwen4 con visión no está disponible. Comprueba el proyector local y el motor PolyStrata.')
+                        data_url='data:'+content_type+';base64,'+image_b64
+                        result=local_api('/v1/chat/completions',{
+                            'model':model,'stream':False,'temperature':0.1,'max_tokens':500,'reasoning_effort':'none',
+                            'response_format':{'type':'json_object'},
+                            'messages':[{'role':'system','content':'Eres el planificador visual local para Qwen Image 2.1. No edites la foto. Devuelve SOLO JSON compacto con scope, operation (insert/replace/remove/global), target, confidence, polygon, protected_boxes y edit_prompt. polygon: 4 puntos [x,y] normalizados 0..1, que cubran toda el area de insercion, el objeto completo y su sombra con margen. protected_boxes: lista de objetos existentes que deben conservarse, cada uno con label y box [x1,y1,x2,y2] normalizada; incluye cada sujeto cercano y usa cajas conservadoras que cubran toda su silueta, patas y cola. Para insertar, coloca el objeto en espacio vacio contiguo, sin cruzar las cajas protegidas; la mascara completa debe quedar fuera de ellas. Con perro y gato, coloca el gato en el camino a la derecha de las patas traseras si hay espacio, y deja el cuerpo y patas del perro fuera de la mascara, con separacion visible. Estima la altura visible del gato entre 0.30 y 0.38 veces la del perro y da a polygon espacio suficiente para silueta, patas y sombra. Si no cabe fuera de las cajas protegidas, devuelve polygon vacio y explica el motivo en reason. edit_prompt debe ser una instruccion completa y concisa en ingles para el editor: objeto, ubicacion, escala, pose, contacto con el suelo, perspectiva, luz y textura; respeta exactamente lo pedido y no inventes otros cambios. Usa scope global solo para cambios de toda la foto. Si no hay zona segura, devuelve polygon vacio y explica por que en reason.'},
+                                       {'role':'user','content':[{'type':'text','text':'Petición: '+prompt+'\nAnaliza la foto y sugiere el alcance y la zona exacta que habría que editar. La sugerencia se revisará antes de aplicarla.'},{'type':'image_url','image_url':{'url':data_url}}]}]},port=VISION_PORT,timeout=300)
+                        content=result.get('choices',[{}])[0].get('message',{}).get('content','')
+                        if isinstance(content,list): content=''.join(str(part.get('text','')) for part in content if isinstance(part,dict))
+                        if not isinstance(content,str): raise RuntimeError('Qwen4 no devolvió una propuesta legible.')
+                        try: analysis=json.loads(content)
+                        except ValueError:
+                            start=content.find('{'); end=content.rfind('}')
+                            if start<0 or end<=start: raise RuntimeError('Qwen4 no devolvió la máscara en el formato esperado.')
+                            analysis=json.loads(content[start:end+1])
+                        scope=analysis.get('scope')
+                        if scope not in ('local','global'): raise RuntimeError('Qwen4 no pudo decidir si el cambio es local o global.')
+                        target=analysis.get('target','')
+                        if not isinstance(target,str): target=''
+                        confidence=analysis.get('confidence',0)
+                        if not isinstance(confidence,(int,float)) or not 0<=confidence<=1: confidence=0
+                        polygon=analysis.get('polygon',[])
+                        if scope=='local':
+                            if not isinstance(polygon,list) or not 3<=len(polygon)<=128: raise RuntimeError('Qwen4 no pudo proponer una zona concreta. Puedes marcarla manualmente con el pincel.')
+                            points=[]
+                            for point in polygon:
+                                if isinstance(point,dict): point=[point.get('x'),point.get('y')]
+                                if not isinstance(point,(list,tuple)) or len(point)!=2:
+                                    raise RuntimeError('Qwen4 devolvió coordenadas de máscara no válidas.')
+                                try: px,py=float(point[0]),float(point[1])
+                                except (TypeError,ValueError): raise RuntimeError('Qwen4 devolvió coordenadas de máscara no válidas.')
+                                points.append([px,py])
+                            largest=max(max(abs(v) for v in point) for point in points)
+                            if largest>1:
+                                if largest<=100: scale=100.0
+                                elif largest<=1000: scale=1000.0
+                                else: raise RuntimeError('Qwen4 devolvió coordenadas fuera del formato admitido.')
+                                points=[[x/scale,y/scale] for x,y in points]
+                            if any(not -0.02<=v<=1.02 for point in points for v in point):
+                                raise RuntimeError('Qwen4 devolvió coordenadas fuera de la imagen.')
+                            points=[[min(1.0,max(0.0,x)),min(1.0,max(0.0,y))] for x,y in points]
+                            operation=analysis.get('operation','edit')
+                            if operation=='insert':
+                                cx=sum(p[0] for p in points)/len(points); cy=sum(p[1] for p in points)/len(points)
+                                width=max(p[0] for p in points)-min(p[0] for p in points)
+                                height=max(p[1] for p in points)-min(p[1] for p in points)
+                                factor=max(1.0,0.28/max(width,1e-4),0.34/max(height,1e-4))*1.06
+                                points=[[min(1.0,max(0.0,cx+(x-cx)*factor)),min(1.0,max(0.0,cy+(y-cy)*factor))] for x,y in points]
+                                mask_adjusted=False
+                                protected=analysis.get('protected_boxes',[])
+                                if not isinstance(protected,list): protected=[]
+                                for subject in protected[:12]:
+                                    box=subject.get('box',subject.get('bbox')) if isinstance(subject,dict) else subject
+                                    if not isinstance(box,(list,tuple)) or len(box)!=4: continue
+                                    try: bx1,by1,bx2,by2=[float(v) for v in box]
+                                    except (TypeError,ValueError): continue
+                                    largest=max(abs(bx1),abs(by1),abs(bx2),abs(by2))
+                                    if largest>1:
+                                        scale=100.0 if largest<=100 else 1000.0 if largest<=1000 else 0.0
+                                        if not scale: continue
+                                        bx1,by1,bx2,by2=[v/scale for v in (bx1,by1,bx2,by2)]
+                                    if not (0<=bx1<bx2<=1 and 0<=by1<by2<=1): continue
+                                    x1=min(p[0] for p in points); y1=min(p[1] for p in points)
+                                    x2=max(p[0] for p in points); y2=max(p[1] for p in points)
+                                    if x1<bx2 and x2>bx1 and y1<by2 and y2>by1:
+                                        left=bx2+0.02; right=0.99
+                                        if right-left>=0.26:
+                                            x1,x2=left,right
+                                            y2=min(1.0,max(y2,0.99))
+                                            y1=max(0.0,min(y1,y2-0.34))
+                                        else:
+                                            top=by2+0.02; bottom=0.99
+                                            if bottom-top<0.30:
+                                                raise ValueError('Qwen4 no encontro una zona de insercion suficientemente grande fuera del sujeto que debe conservarse.')
+                                            y1,y2=top,bottom
+                                        points=[[x1,y1],[x2,y1],[x2,y2],[x1,y2]]
+                                        mask_adjusted=True
+                                        break
+                            polygon=points
+                        else: polygon=[]
+                        edit_prompt=analysis.get('edit_prompt','')
+                        if not isinstance(edit_prompt,str): edit_prompt=''
+                        if not edit_prompt.strip(): edit_prompt=(prompt.strip()+(' '+target if target else ''))[:1200]
+                        return self.respond(200,{'scope':scope,'operation':analysis.get('operation','edit'),'target':target[:240],'edit_prompt':edit_prompt[:1600],'confidence':round(float(confidence),2),'polygon':polygon,'mask_adjusted':locals().get('mask_adjusted',False),'reason':str(analysis.get('reason',''))[:400],'model':model})
+                    finally:
+                        image_runtime.switch_mode('image')
+                except (ValueError,RuntimeError,OSError,TimeoutError) as exc:return self.respond(409,{'error':str(exc)})
+            if path=='/api/image/edit':
+                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
+                    return self.respond(403,{'error':'Origen de edición local no permitido'})
+                if not isinstance(x,dict) or set(x)-{'prompt','image_base64','content_type','lora','client_id','scope','mask_base64'}:
+                    raise ValueError('Parámetros de edición no válidos.')
+                try:return self.respond(200,image_runtime.edit_image(x.get('prompt'),x.get('image_base64'),x.get('content_type','image/png'),x.get('lora','none'),x.get('client_id'),x.get('scope','global'),x.get('mask_base64')))
+                except (ValueError,RuntimeError,OSError,TimeoutError) as exc:return self.respond(409,{'error':str(exc)})
+
+            if path=='/api/image/generate':
+                if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
+                    return self.respond(403,{'error':'Origen de imagen no permitido'})
+                if not isinstance(x,dict) or set(x)-{'prompt','negative_prompt','orientation','megapixels','lora','client_id'}:
+                    raise ValueError('Parámetros de generación no válidos.')
+                try:return self.respond(200,image_runtime.generate_image(x.get('prompt'),x.get('negative_prompt',''),x.get('orientation','square'),x.get('megapixels','0.59'),x.get('lora','moss-photo'),x.get('client_id')))
+                except (ValueError,RuntimeError,OSError,TimeoutError) as exc:return self.respond(409,{'error':str(exc)})
+
+            if path=='/api/runtime/mode':
+                try:
+                    mode=x.get('mode')
+                    if mode=='home':
+                        with MEMORY.lock:
+                            if _agent_inference_active(): raise ValueError('Hay un agente ejecutándose; espera a que termine antes de liberar el motor.')
+                            result=image_runtime.switch_mode(mode)
+                    else: result=image_runtime.switch_mode(mode)
+                    return self.respond(200,result)
+                except (ValueError,RuntimeError) as exc:return self.respond(409,{'error':str(exc)})
+            if path=='/api/runtime/force-close':
+                try:return self.respond(200,image_runtime.force_close())
+                except (ValueError,RuntimeError,OSError,TimeoutError) as exc:return self.respond(409,{'error':str(exc)})
             if path=='/api/terminal/open':
                 if self.headers.get('Origin') not in (f'http://127.0.0.1:{PORT}',f'http://localhost:{PORT}'):
                     return self.respond(403,{'error':'Origen de terminal no permitido'})
@@ -350,6 +539,11 @@ class Handler(BaseHTTPRequestHandler):
                 scope=chat_scope(x.get('project','.'))
                 with db() as c: c.execute('INSERT INTO chats(id,title,workspace) VALUES(?,?,?)',(cid,title,scope))
                 return self.respond(201,{'id':cid,'title':title})
+            if path=='/api/rename-chat':
+                scope=chat_scope(x.get('project','.'))
+                cid=x.get('chat'); title=x.get('title')
+                with db() as c: title=chat_store.rename_chat(c,scope,cid,title)
+                return self.respond(200,{'ok':True,'id':cid,'title':title})
             if path=='/api/delete-chat':
                 scope=chat_scope(x.get('project','.'))
                 with db() as c:chat_store.require_chat(c,scope,x['chat'])
@@ -489,6 +683,59 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200,build.detect(WORKSPACES.resolve(x.get('project'))))
             if path=='/api/agent/create-project':
                 return self.respond(201,create_project(ROOT,x.get('name')))
+            if path=='/api/studio-chat/start':
+                project, cid = x.get('project'), x.get('chat')
+                workspace, scope = WORKSPACES.resolve(project), chat_scope(project)
+                if not current_model_catalog().get('available'):
+                    raise ValueError('El modelo local no está disponible.')
+                objective = x.get('objective')
+                with db() as c:
+                    chat_store.require_chat(c,scope,cid)
+                    prior = c.execute('SELECT thread FROM codex_threads WHERE chat=?',(cid,)).fetchone()
+                def engine_sample():
+                    try:
+                        metrics = local_api('/metrics', timeout=2, max_bytes=1024*1024)
+                        return metrics.get('totals', {})
+                    except (OSError, ValueError):
+                        return {}
+                baseline = {}
+                def bind_thread(thread_id):
+                    baseline.update(engine_sample())
+                    with db() as c:
+                        chat_store.require_chat(c,scope,cid)
+                        c.execute('INSERT OR IGNORE INTO codex_threads VALUES(?,?)',(cid,thread_id))
+                        c.execute('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',(cid,'user',objective))
+                def save_turn(run):
+                    if not run['thread_id']:
+                        return
+                    events = [e for e in run['events'] if e['kind']=='item/completed'
+                              and e['value']['type'] in ('commandExecution','fileChange','mcpToolCall')][-20:]
+                    activity = {k:run[k] for k in ('elapsed_seconds','tokens_generated','tokens_per_second','state','error')}
+                    end = engine_sample()
+                    if all(isinstance(sample.get(key),(int,float))
+                           for sample in (baseline,end) for key in ('output_tokens','decode_ms')):
+                        count = end['output_tokens'] - baseline['output_tokens']
+                        decode = end['decode_ms'] - baseline['decode_ms']
+                        if count == run['tokens_generated'] and decode > 0:
+                            activity['engine_tokens_per_second'] = round(count * 1000 / decode,2)
+                    activity['events'] = events
+                    answer = run['output'] or run['error'] or ('Tarea detenida.' if run['state']=='cancelled' else 'El agente terminó sin un mensaje final.')
+                    with db() as c:
+                        chat_store.require_chat(c,scope,cid)
+                        c.execute('INSERT INTO messages(chat,role,content,activity) VALUES(?,?,?,?)',
+                                  (cid,'assistant',answer,json.dumps(activity,ensure_ascii=False)))
+                run = CODEX_AGENTS.start(workspace,objective,prior['thread'] if prior else None,bind_thread,save_turn)
+                return self.respond(201,run)
+            if path=='/api/codex-agent/start':
+                workspace=WORKSPACES.resolve(x.get('project'))
+                if not current_model_catalog().get('available'): raise ValueError('El modelo local no está disponible.')
+                return self.respond(201,CODEX_AGENTS.start(workspace,x.get('objective')))
+            if path in ('/api/codex-agent/status','/api/codex-agent/approve','/api/codex-agent/cancel'):
+                run=CODEX_AGENTS.get(x.get('id'))
+                if path=='/api/codex-agent/approve': result=run.approve(x.get('token'),x.get('allow'))
+                elif path=='/api/codex-agent/cancel': result=run.cancel()
+                else: result=run.view()
+                return self.respond(200,result)
             if path=='/api/agent/start':
                 return self.respond(201,AGENTS.start(*WORKSPACES.args(x.get('project')),x.get('objective'),x.get('skill',''),x.get('references'),x.get('limit',12),EXPERIENCES,x.get('use_experiences',False),x.get('shared_experiences',False),DOCUMENTS,x.get('use_documents',False),SKILLS,x.get('strict_skills',False)))
             if path in ('/api/agent/step','/api/agent/decide','/api/agent/cancel','/api/agent/status'):

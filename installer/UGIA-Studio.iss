@@ -22,6 +22,8 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 
 [Files]
 Source: "..\app.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\image_runtime.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\codex_studio_agent.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\manual_terminal.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\execution_log.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\MANUAL-TERMINAL.md"; DestDir: "{app}"; Flags: ignoreversion

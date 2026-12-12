@@ -34,6 +34,7 @@ from learning_engine import Learning
 from agent_runtime import FINAL, select_project
 import execution_engine as execution
 import image_runtime
+import planner_engine
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -689,6 +690,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not current_model_catalog().get('available'):
                     raise ValueError('El modelo local no está disponible.')
                 objective = x.get('objective')
+                if not isinstance(objective,str) or not objective.strip() or len(objective)>3000:
+                    raise ValueError('Describe una tarea de hasta 3000 caracteres.')
+                plan_first=x.get('plan_first',False)
+                if type(plan_first) is not bool:
+                    raise ValueError('La opción de análisis previo no es válida.')
+                plan=planner_engine.analyze(objective,local_api,LLM_PORT,MODEL,MEMORY.lock) if plan_first else None
+                plan_message=planner_engine.format_plan(plan) if plan else ''
+                if plan and plan['blocking_question']:
+                    with db() as c:
+                        chat_store.require_chat(c,scope,cid)
+                        c.execute('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',(cid,'user',objective.strip()))
+                        c.execute('INSERT INTO messages(chat,role,content,activity) VALUES(?,?,?,?)',(cid,'assistant',plan_message,json.dumps({'stage':'planning','metrics':plan['metrics']},ensure_ascii=False)))
+                    return self.respond(200,{'state':'clarification','output':plan_message,'planning':plan,'planning_message':plan_message})
                 with db() as c:
                     chat_store.require_chat(c,scope,cid)
                     prior = c.execute('SELECT thread FROM codex_threads WHERE chat=?',(cid,)).fetchone()
@@ -704,7 +718,9 @@ class Handler(BaseHTTPRequestHandler):
                     with db() as c:
                         chat_store.require_chat(c,scope,cid)
                         c.execute('INSERT OR IGNORE INTO codex_threads VALUES(?,?)',(cid,thread_id))
-                        c.execute('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',(cid,'user',objective))
+                        c.execute('INSERT INTO messages(chat,role,content) VALUES(?,?,?)',(cid,'user',objective.strip()))
+                        if plan_message:
+                            c.execute('INSERT INTO messages(chat,role,content,activity) VALUES(?,?,?,?)',(cid,'assistant',plan_message,json.dumps({'stage':'planning','metrics':plan['metrics']},ensure_ascii=False)))
                 def save_turn(run):
                     if not run['thread_id']:
                         return
@@ -724,8 +740,10 @@ class Handler(BaseHTTPRequestHandler):
                         chat_store.require_chat(c,scope,cid)
                         c.execute('INSERT INTO messages(chat,role,content,activity) VALUES(?,?,?,?)',
                                   (cid,'assistant',answer,json.dumps(activity,ensure_ascii=False)))
-                run = CODEX_AGENTS.start(workspace,objective,prior['thread'] if prior else None,bind_thread,save_turn)
-                return self.respond(201,run)
+                agent_objective=planner_engine.compose_objective(objective,plan) if plan else objective.strip()
+                run = CODEX_AGENTS.start(workspace,agent_objective,prior['thread'] if prior else None,bind_thread,save_turn)
+                response=dict(run,planning=plan,planning_message=plan_message) if plan else run
+                return self.respond(201,response)
             if path=='/api/codex-agent/start':
                 workspace=WORKSPACES.resolve(x.get('project'))
                 if not current_model_catalog().get('available'): raise ValueError('El modelo local no está disponible.')

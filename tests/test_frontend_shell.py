@@ -11,7 +11,7 @@ class FrontendShellTests(unittest.TestCase):
         cls.html = FRONTEND.read_text(encoding="utf-8")
 
     def test_requested_modalities_are_explicit(self):
-        for modality_id, label in (("chat", "Chat"), ("agent", "Agente"), ("image", "Imagen"), ("audio", "Audio"), ("photo", "Foto")):
+        for modality_id, label in (("chat", "Chat"), ("agent", "Agente"), ("generate", "Generar imagen"), ("audio", "Audio"), ("photo", "Foto")):
             self.assertIn(f"['{modality_id}'", self.html)
             self.assertIn(f"'{label}'", self.html)
         self.assertIn("Motor visual no disponible", self.html)

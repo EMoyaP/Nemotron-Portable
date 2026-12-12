@@ -19,17 +19,25 @@ try {
             $values=@($raw | ForEach-Object {if ($_ -match '^\s*(\d+)\s*$') {[int]$Matches[1]}})
             if ($values.Count) {$vram=($values|Measure-Object -Maximum).Maximum}
             $info=(& nvidia-smi 2>$null|Out-String)
-            if ($info -match 'CUDA Version:\s*(\d+)\.(\d+)') {$cuda=[int]$Matches[1]*100+[int]$Matches[2]}
+            if ($info -match 'CUDA (?:Version|UMD Version):\s*(\d+)\.(\d+)') {$cuda=[int]$Matches[1]*100+[int]$Matches[2]}
         }
     }
     Write-Host "RAM $ram GiB; VRAM NVIDIA $vram MiB; CUDA driver $cuda"
+    function Get-Sha256([string]$Path) {
+        $sha=[Security.Cryptography.SHA256]::Create()
+        try {
+            $stream=[IO.File]::OpenRead($Path)
+            try {return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}
+            finally {$stream.Dispose()}
+        } finally {$sha.Dispose()}
+    }
     function Download([string]$Url,[string]$Path,[string]$Hash) {
         if ($Hash -notmatch '^[a-fA-F0-9]{64}$') {throw "SHA256 no disponible: $Url"}
-        if ((Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq $Hash) {return}
+        if ((Test-Path -LiteralPath $Path) -and (Get-Sha256 $Path) -eq $Hash) {return}
         $part="$Path.partial"
-        & curl.exe --proto '=https' --proto-redir '=https' -fL --retry 3 --continue-at - --output $part $Url
+        & curl.exe --proto '=https' --proto-redir '=https' --http1.1 -fL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 30 --max-time 600 --continue-at - --output $part $Url
         if ($LASTEXITCODE -ne 0) {throw "Descarga interrumpida: $Url"}
-        if ((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $Hash) {
+        if ((Get-Sha256 $part) -ne $Hash) {
             Remove-Item -LiteralPath $part -Force
             throw "Hash incorrecto: $Url"
         }
@@ -48,19 +56,19 @@ try {
         $destination=Join-Path $models $Name
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
         $expected=[string]$entry[0].lfs.oid
-        if ((Test-Path -LiteralPath $destination) -and ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -eq $expected)) {
+        if ((Test-Path -LiteralPath $destination) -and ((Get-Sha256 $destination) -eq $expected)) {
             Write-Host "Archivo verificado: $Name"
         } else {
             $remaining=[int64]$entry[0].size
             $partial="$destination.partial"
-            if (Test-Path -LiteralPath $partial) {$remaining=[math]::Max(0,$remaining-(Get-Item -LiteralPath $partial).Length)}
+            if (Test-Path -LiteralPath $partial) {$remaining=[math]::Max([int64]0,$remaining-[int64](Get-Item -LiteralPath $partial).Length)}
             $free=([IO.DriveInfo]::new([IO.Path]::GetPathRoot($Root))).AvailableFreeSpace
             if ($free -lt ($remaining+5GB)) {throw "Espacio insuficiente para $Name. No se borrarán los modelos anteriores."}
             Download "https://huggingface.co/$Repository/resolve/$rev/$Name" $destination $expected
         }
         return @{id=$Alias;file=$Name;repo=$Repository;revision=$rev;sha256=[string]$entry[0].lfs.oid;license=[string]$meta.cardData.license}
     }
-    $pyRoot=Join-Path $runtime 'python'; $py=Join-Path $pyRoot 'python.exe'
+    $pyRoot=Join-Path $runtime 'python'; $py=if (Test-Path -LiteralPath (Join-Path $pyRoot 'Scripts\python.exe')) {Join-Path $pyRoot 'Scripts\python.exe'} else {Join-Path $pyRoot 'python.exe'}
     if (-not (Test-Path -LiteralPath $py)) {
         $exe=Join-Path $cache 'python-3.13.17-amd64.exe'
         & curl.exe --proto '=https' --proto-redir '=https' -fL --retry 3 --output $exe 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe'
